@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c2033"><title>Relay Arena • Island League</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><button class="brand" title="New match"><svg viewBox="0 0 40 44"><path fill="#ffe361" d="M20 0 1 25h14l-5 19 29-30H23L31 0Z"/></svg><span>RELAY <em>ARENA</em></span></button>
+<div class="team"><i id="teamDot"></i><div><strong id="activeLabel"></strong><small id="turnLabel"></small></div></div>
+<div class="tickets"><div id="ticketPips"></div><span id="ticketCount"></span></div>
+<nav><button id="sound" title="Sound on or off" aria-label="Sound on or off"></button><button id="manualBtn" title="Field manual" aria-label="Field manual">?</button><button id="newBtn">New match</button></nav></header>
+<main id="sceneWrap">
+<canvas id="arena" tabindex="0" aria-label="Battlefield. Drag to orbit, shift-drag to pan, wheel to zoom. Open Grid to play by keyboard."></canvas>
+<div id="billboards"></div><div id="sceneError"></div>
+<div class="location"><b id="mapName"></b><span id="mission"></span><span id="modeLabel"></span></div>
+<div class="enemy"><span>OPPOSITION <b id="enemyCount"></b></span><div id="enemies"></div></div>
+<div class="tools"><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="resetCamera" title="Fit map (R)" aria-label="Fit map">⌂</button><button id="focusArena" title="Track selected hero" aria-label="Track selected hero">◎</button><button id="topView" title="Top view" aria-label="Top view">▦</button></div>
+<div class="settings"><button id="logBtn">Battle log</button><button id="gridToggle" aria-expanded="false">Grid</button><label><input type="checkbox" id="cinematic"> Action camera</label></div>
+<div id="keyboardGrid"></div><div id="journal" hidden><button id="closeLog">×</button><h3>Battle log</h3><ol id="feed"></ol></div>
+</main>
+<section class="dock"><div class="context"><strong id="selectedName"></strong><span id="status" role="status">Select a blue tile to move, or pick a hero.</span><button id="inspect">Hero info</button></div>
+<div class="commands"><div id="roster" aria-label="Squad"></div><div id="actionBar">
+<button id="moveBtn" data-mode="move"><span class="icon"></span><strong id="moveName">Move</strong><small id="moveBadge"></small></button><button id="primaryBtn" data-mode="primary"><span class="icon"></span><strong id="primaryName"></strong><small id="primaryBadge"></small></button><button id="secondaryBtn" data-mode="secondary"><span class="icon"></span><strong id="secondaryName"></strong><small id="secondaryBadge"></small></button><button id="tech0Btn" data-mode="tech0"><span class="icon"></span><strong id="tech0Name"></strong><small id="tech0Badge"></small></button><button id="tech1Btn" data-mode="tech1"><span class="icon"></span><strong id="tech1Name"></strong><small id="tech1Badge"></small></button>
+<button id="endBtn">End turn <span>➜</span></button></div></div>
+</section>
+<div hidden id="rosterTitle"></div><div hidden id="lockLabel"></div>
+<div id="modal"></div><script src="engine.js"></script><script src="scene.js"></script><script src="ui.js"></script></body></html>
