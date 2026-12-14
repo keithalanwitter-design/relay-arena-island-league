@@ -62,6 +62,12 @@ test('damage and knockouts are credited to the acting hero',()=>{let s=clean(),a
 test('boss enrages at half health and summons guards every other round',()=>{let s=L.build(7,[0,1,2,3],5);let boss=s.units.find(u=>u.boss);assert(boss.scale>1);let p=boss.power;A.damage(s,boss,Math.ceil(boss.max/2));assert(boss.enraged);assert.equal(Math.round(boss.power*100),Math.round(p*130));assert(s.events.some(e=>e.type==='enrage'));
   let n=s.units.length,spawned=[];for(let i=0;i<8;i++){A.end(s);spawned.push(s.units.length-n);invariant(s)}assert(s.units.length>n,'guards arrive');assert(s.units.slice(n).every(u=>A.label(u)==='Royal Guard'));});
 test('campaign difficulty scales rivals',()=>{let a=L.build(6,[0,1,2,3],1,'story'),b=L.build(6,[0,1,2,3],1,'veteran');assert(a.units[4].max<b.units[4].max);assert(a.units[4].power<b.units[4].power);assert(a.ai.mistake>b.ai.mistake);});
+test('move plans explain cost, spaces left, dash, jump, warp and blocks',()=>{let s=clean(),a=s.units[0],ally=s.units[1],e=s.units[4];put(s,a,0,3);put(s,ally,1,3);put(s,e,4,4);s.units.filter(v=>v.team===1&&v.id!==4).forEach((v,i)=>put(s,v,15,i));put(s,s.units[2],0,9);put(s,s.units[3],0,11);
+  let p=A.plan(s,a,5,3);assert(p.ok);assert.equal(p.ally,1);assert(p.jump);assert.equal(p.allow,9);assert.equal(p.left,9-p.cost);assert.equal(p.dash.id,4);assert.equal(p.dash.n,30);
+  let far=A.plan(s,a,14,3);assert(!far.ok);assert.match(far.reason,/Too far: \d+ tiles away/);assert.match(A.plan(s,a,1,3).reason,/Occupied by ally Fuse/);
+  cover(s,0,0,'full');assert.match(A.plan(s,a,0,0).reason,/Full cover/);s.tiles[6][0]='water';assert.match(A.plan(s,a,0,6).reason,/Water/);
+  s.pipes=[{x:0,y:4},{x:8,y:8}];let w=A.plan(s,a,0,4);assert(w.ok);assert.deepEqual(w.warp,{x:8,y:8});
+  assert(A.move(s,0,0,4).ok);assert.match(A.plan(s,a,1,4).reason,/already moved/);});
 console.log(passed+' mechanic groups passed.');
 
 

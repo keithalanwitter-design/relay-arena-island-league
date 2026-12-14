@@ -878,6 +878,11 @@
             let j=p.path.findIndex(q=>q.ally!==null);this.routeLine(points.slice(0,j+2),'#65edff',false,true);this.routeLine([points[j+1],points.at(-1)],'#65edff',true,true);
           }
           else this.routeLine(points,'#65edff',false,true);this.focusRing(p,'#d8ffad');
+          const pl=A.plan(s,u,p.x,p.y);if(pl.warp){this.routeLine([add(this.world(p),[0,.45,0]),add(this.world(pl.warp),[0,.45,0])],'#b89cff',true,true);this.focusRing(pl.warp,'#c7a8ff',1.05)}
+        }
+        else if(this.hover&&A.inside(this.hover.x,this.hover.y)&&!A.at(s,this.hover.x,this.hover.y)){
+          this.focusRing(this.hover,'#ff5d5d',.9);const pi=s.pipes.findIndex(q=>q.x===this.hover.x&&q.y===this.hover.y);
+          if(pi>=0){const ex=s.pipes[1-pi];this.routeLine([add(this.world(this.hover),[0,.45,0]),add(this.world(ex),[0,.45,0])],'#b89cff',true,true);this.focusRing(ex,'#c7a8ff',1.05)}
         }
       }
       if(mode==='move'&&!u.hasAttacked)for(let v of A.alive(s))if(v.team!==s.team&&A.aim(s,u,v).valid)this.focusRing(v,'#ff3535',.98);if(mode==='primary'||mode==='secondary'){
@@ -886,8 +891,10 @@
         }
         for(let p of this.attackTiles||[]){let v=this.world(p);this.shape('cube',[v[0],v[1]+.02,v[2]],[.83,.012,.83],'#ff7254',[0,0,0],M.identity(),.19)}
         if(this.hover){
-          let target=A.at(s,this.hover.x,this.hover.y)||this.hover,info=A.aim(s,u,target,slot);if(info.valid){
-            let arc=['arc','mine'].includes(info.w.type),start=add(this.world(u),[0,.8,0]),end=add(this.world(target),[0,.12,0]);this.routeLine([start,end],arc?'#ffde85':'#fff2a8',arc,arc);if(['arc','melee'].includes(info.w.type)){
+          let target=A.at(s,this.hover.x,this.hover.y)||this.hover,info=A.aim(s,u,target,slot);
+          const foe=A.at(s,this.hover.x,this.hover.y);if(!info.valid&&foe&&foe.team!==u.team){const st=add(this.world(u),[0,.8,0]),blk=A.ray(u,foe).find(q=>A.terrain(s,q)==='full');if(blk){this.routeLine([st,add(this.world(blk),[0,.6,0])],'#ff4a4a',false,true);this.focusRing(blk,'#ff4a4a',1)}else this.routeLine([st,add(this.world(foe),[0,.12,0])],'#ff8a8a',false,true)}
+          if(info.valid){
+            let arc=['arc','mine'].includes(info.w.type),start=add(this.world(u),[0,.8,0]),end=add(this.world(target),[0,.12,0]);this.routeLine([start,end],arc?'#ffde85':info.hit>=100?'#9dff8a':info.hit>0?'#ffd36a':'#ff6b6b',arc,arc);if(['arc','melee'].includes(info.w.type)){
               for(let y=target.y-1;y<=target.y+1;y++)for(let x=target.x-1;x<=target.x+1;x++)if(A.inside(x,y)){
                 let v=this.world({
                   x,y
@@ -916,17 +923,26 @@
       let {
         state:s,selected,mode,slot
       }
-      =this.data;for(let u of s.units){
+      =this.data;const pvU=s.units[selected],pv=mode==='move'&&this.hover&&pvU&&pvU.team===s.team&&!this.action&&s.winner===null?A.plan(s,pvU,this.hover.x,this.hover.y):null;for(let u of s.units){
         let el=this.tags.get(u.id);if(!el){
           el=document.createElement('div');el.className='unit-tag';this.overlay.append(el);this.tags.set(u.id,el);
         }
         if(u.hp<=0){
           el.style.display='none';continue;
         }
-        let pos=this.animatedPosition(u,time),p=this.project(add(pos,[0,(u.c===2?2.05:1.98)*(u.scale||1),0])),target=s.units[selected],aim=(mode==='primary'||mode==='secondary')&&u.team!==s.team&&target?A.aim(s,target,u,slot):null;let statuses=[u.shield?'◈ 50%':null,u.charges?'⬡ '+u.charges:null,u.watch?'⌖':null,u.cloak?'◇':null,u.honeyActive||u.honeyPending?'HONEY':null,u.burn?'FIRE':null].filter(Boolean);el.style.display=p.visible?'':'none';el.style.left=p.x+'px';el.style.top=p.y+'px';el.className='unit-tag '+(u.team?'coral':'blue')+(u.id===selected?' selected':'');let markup=(aim?'<b class="hit-badge '+(!aim.valid||aim.hit===0?'blocked':'')+'">'+(aim.flanked?'FLANKED ':aim.reason==='Out of range.'?'FAR ':!aim.valid||aim.hit===0?'BLOCKED ':'')+aim.hit+'%</b>':'')+'<span class="unit-status">'+statuses.join(' · ')+'</span><span class="tag-name">'+A.label(u)+(this.camera.now.size<5?"  "+u.hp:"")+'</span><span class="tag-hp"><i style="width:'+u.hp/u.max*100+'%"></i></span>';if(el._html!==markup){el.innerHTML=markup;el._html=markup}
+        let pos=this.animatedPosition(u,time),p=this.project(add(pos,[0,(u.c===2?2.05:1.98)*(u.scale||1),0])),target=s.units[selected],aim=(mode==='primary'||mode==='secondary')&&u.team!==s.team&&target?A.aim(s,target,u,slot):null;let statuses=[u.shield?'◈ 50%':null,u.charges?'⬡ '+u.charges:null,u.watch?'⌖':null,u.cloak?'◇':null,u.honeyActive||u.honeyPending?'HONEY':null,u.burn?'FIRE':null].filter(Boolean);el.style.display=p.visible?'':'none';el.style.left=p.x+'px';el.style.top=p.y+'px';el.className='unit-tag '+(u.team?'coral':'blue')+(u.id===selected?' selected':'');let markup=(pv?.ok&&pv.dash?.id===u.id?'<b class="hit-badge dash">⚡ DASH −'+pv.dash.n+'</b>':'')+(pv?.ok&&pv.ally===u.id?'<b class="hit-badge jump">TEAM JUMP +3</b>':'')+(aim?'<b class="hit-badge '+(!aim.valid||aim.hit===0?'blocked':'')+'">'+(aim.flanked?'FLANKED ':aim.reason==='Out of range.'?'FAR ':!aim.valid||aim.hit===0?'BLOCKED ':'')+aim.hit+'%</b>':'')+'<span class="unit-status">'+statuses.join(' · ')+'</span><span class="tag-name">'+A.label(u)+(this.camera.now.size<5?"  "+u.hp:"")+'</span><span class="tag-hp"><i style="width:'+u.hp/u.max*100+'%"></i></span>';if(el._html!==markup){el.innerHTML=markup;el._html=markup}
       }
       const bx=s.boxes||[];this.boxTags=this.boxTags||[];
       while(this.boxTags.length<bx.length){const el=document.createElement('div');el.className='box-tag';this.overlay.append(el);this.boxTags.push(el)}
+      this.stepTags=this.stepTags||[];const steps=pv?.ok?pv.path:[];
+      while(this.stepTags.length<steps.length)this.stepTags.push(this.overlay.appendChild(document.createElement('div')));
+      this.stepTags.forEach((el,i)=>{
+        if(i>=steps.length){el.style.display='none';return}
+        const q=steps[i],last=i===steps.length-1,p=this.project(add(this.world(q),[0,last?.8:.3,0]));
+        el.style.display=p.visible?'':'none';el.style.left=p.x+'px';el.style.top=p.y+'px';
+        if(last){el.className='step-tag cost';el.innerHTML='<b>'+pv.cost+'</b> / '+pv.allow+' tiles'+(pv.jump?' · JUMP':'')+(pv.dash?' · DASH':'')+(pv.warp?' · WARP':'')+(pv.vent?' · VENT':'')}
+        else{el.className='step-tag'+(q.ally!==null?' jump':q.enemy!==null?' dash':'');el.textContent=i+1}
+      });
       this.boxTags.forEach((el,i)=>{const b=bx[i];if(!b){el.style.display='none';return}const p=this.project(add(this.world(b),[0,1.32,0]));el.style.display=p.visible?'':'none';el.style.left=p.x+'px';el.style.top=p.y+'px';el.textContent=b.sup?'★':'?';el.classList.toggle('sup',!!b.sup)});
     }
     fx(time){

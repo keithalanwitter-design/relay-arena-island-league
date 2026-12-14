@@ -64,7 +64,7 @@
     document.body.dataset.map=state.map;
     const held=state.nodes.filter(n=>A.at(state,n.x,n.y)?.team===state.team).length;
     $('endBtn').innerHTML='End turn <span>'+(held&&state.rule==='relay'?'+'+held:'➜')+'</span>';
-    $('newBtn').disabled=busy;$('inspect').disabled=busy;
+    $('newBtn').disabled=busy;$('inspect').disabled=busy;$('undoBtn').hidden=!undo||busy||state.winner!==null;
     $('mapName').textContent=state.level!=null?'Level '+(state.level+1)+' · '+League.LEVELS[state.level].name:A.maps[state.map]+'  ·  '+(state.mode==='ai'?'Solo':'Local');
     $('mission').textContent=missionText();
     $('endBtn').style.filter=state.tickets?'':'brightness(1.18)';
@@ -78,8 +78,8 @@
       let key=b.dataset.mode,w=key==='move'?null:c[key],tech=c.techs[+key.at(-1)],cd=u.cooldowns[key];
       let icon=key==='move'?0:w?({direct:1,cone:7,melee:2,arc:3,sentry:4,mine:6}[w.type]):tech?({watch:5,heal:8,barrier:9,magnet:10,cloak:11}[tech.kind]):1;
       b.querySelector('.icon').innerHTML=picture(icon);
-      b.title=w?w.damage+' damage · Range '+w.range:tech?tech.description:'Move up to '+u.moveRange+' tiles';
-      $(key+'Badge').textContent=cd?'CD '+cd:b.disabled&&state.tickets&&!busy?(key==='primary'&&u.c===2&&u.hasMoved?'MOVED':'USED'):w?w.damage+' DMG · '+w.range+' RNG':tech?'CD '+tech.cooldown+' · 1 TKT':u.moveRange+' TILES';
+      b.title=w?w.name+' · '+w.damage+' damage · range '+w.range+' · '+howWeapon(w):tech?tech.description:'Move up to '+u.moveRange+' tiles';
+      $(key+'Badge').textContent=cd?'CD '+cd:b.disabled&&state.tickets&&!busy?(key==='primary'&&u.c===2&&u.hasMoved?'MOVED':'USED'):w?w.damage+' DMG · '+w.range+' RNG':tech?'CD '+tech.cooldown+' · 1 TKT':A.moveRange(u)+' TILES · +3 JUMP';
     }
     scene?.update(state,selected,mode,slot,techIndex);
     for(let b of $('keyboardGrid').children){let x=+b.dataset.x,y=+b.dataset.y;b.className=A.at(state,x,y)?'occupied':scene?.range.has(A.key(x,y))?'reachable':''}
@@ -91,11 +91,11 @@
   function select(id){
     if(busy||state.winner!==null)return;let u=state.units[id];if(!u||u.hp<=0||u.team!==state.team)return;selected=id;pad.cursor={x:u.x,y:u.y};mode=u.hasMoved&&!u.hasAttacked&&u.c!==2?'primary':'move';slot='primary';if(tracking)track(u);sound('select');if(scene)scene.hover=null;render();say(A.CLASSES[u.c].techs.map(t=>t.name+': '+t.description).join(' '));
   }
-  async function execute(fn){
+  async function execute(fn,pre=null){
     if(busy||!started)return;let token=epoch,before=snapshot(),result=fn();if(!result.ok){
       say(result.reason,true);return;
     }
-    busy=true;render();sound(result.trajectory||result.tech||'move');say(state.log[0]);if(scene)await scene.play(result,before);if(token!==epoch)return;busy=false;coach(result.kind);if(result.kind==='move'&&!me().hasAttacked&&me().c!==2){mode='primary';slot='primary'}else if(result.kind!=='move'){mode='move';slot='primary'}if(me()?.hp<=0)selected=A.alive(state).find(u=>u.team===state.team)?.id??0;if(tracking)track(me());render();if(state.winner!==null){
+    busy=true;render();sound(result.trajectory||result.tech||'move');say(state.log[0]);if(scene)await scene.play(result,before);if(token!==epoch)return;busy=false;coach(result.kind);undo=result.kind==='move'&&pre&&!result.dashed&&result.events.every(e=>e.type==='warp'||e.type==='shield')?pre:null;if(result.kind==='move'&&!undo&&pre)setTimeout(()=>{if(!busy)say(state.log[0]+' (No undo: this move dashed, opened a ?-block or triggered a trap.)')},0);if(result.kind==='move'&&!me().hasAttacked&&me().c!==2){mode='primary';slot='primary'}else if(result.kind!=='move'){mode='move';slot='primary'}if(me()?.hp<=0)selected=A.alive(state).find(u=>u.team===state.team)?.id??0;if(tracking)track(me());render();if(state.winner!==null){
       victory();return;
     }
     if(scene)scene.hover=null;if(!state.tickets)say('All three tickets spent. End turn to pass control.');else say(state.log[0]);
@@ -114,7 +114,7 @@
       mode=action;slot=action;if(w.type==='sentry'){
         mode='move';slot='primary';fire(u,u,'secondary');return;
       }
-      say(w.name+': '+w.damage+' damage · range '+w.range+(w.type==='mine'?' · choose an empty tile.':['arc','cone','melee'].includes(w.type)?' · area damage includes allies.':' · target an enemy'+(u.c===2?' or cover.':'.')));
+      say(w.name+' · '+w.damage+' dmg · range '+w.range+' · '+howWeapon(w));
     }
     else{
       techIndex=Number(action.slice(-1));let reason=A.TurnManager.guard(state,u,'tech'),t=A.CLASSES[u.c].techs[techIndex];if(reason||!t||u.cooldowns['tech'+techIndex]){
@@ -154,7 +154,7 @@
     if(mode==='tech'&&A.CLASSES[u.c].techs[techIndex]?.kind==='heal'&&t){execute(()=>A.technique(state,u.id,t.id,techIndex));return}
     if(t&&t.team===state.team){select(t.id);return}
     if(mode==='move'&&t){fire(u,t,'primary');return}
-    if(mode==='move')execute(()=>A.move(state,u.id,x,y));
+    if(mode==='move'){const pre=JSON.stringify({state,selected});execute(()=>A.move(state,u.id,x,y),pre)}
     else if(mode==='primary'||mode==='secondary')fire(u,t||{x,y},slot);
   }
   function hover(x,y){
@@ -166,12 +166,10 @@
       let info=A.aim(state,u,t);say(A.label(t)+' · '+t.hp+' HP · '+(info.valid&&!u.hasAttacked?'Tap to attack · '+info.damage+' base damage':info.reason||'Attack used'));return;
     }
     if(mode==='move'){
-      let d=(scene?.range||A.moves(state,u)).get(A.key(x,y));
-      if(!d&&state.coverHP[y][x])say((state.tiles[y][x]==='half'?'Half cover':'Full cover')+' · '+state.coverHP[y][x]+' HP · Use a heavy attack or Echo’s rifle to break it.');
-      if(!d&&state.tiles[y][x]==='water')say('Channel · Cross by bridge or jump from an ally.');
-      if(d){
-        let dash=d.path.some(p=>A.alive(state).some(e=>e.team!==u.team&&A.man(e,p)<=1)),pipe=state.pipes.find(v=>v.x===x&&v.y===y);say(String.fromCharCode(65+x)+(y+1)+' · '+d.cost+' tiles'+(d.jump?' · TEAM JUMP (+3)':'')+(dash?' · DASH '+A.CLASSES[u.c].dash:'')+(pipe?' · warp to the opposite pipe':'')+(state.hazards?.some(v=>v.x===x&&v.y===y)?' · HOT VENT: −20 if you end your turn here':'')+(A.height(state,d)>=1?' · High ground +20%':'')+(state.caches.some(v=>v.x===x&&v.y===y&&!v.used)?' · Aegis +2':'')+(state.rule==='relay'&&state.nodes.some(v=>v.x===x&&v.y===y)?' · Relay +1':'')+' · 1 ticket');
-      }
+      const pl=A.plan(state,u,x,y),pos=String.fromCharCode(65+x)+(y+1);
+      if(!pl.ok){say(pos+' · '+pl.reason+(state.coverHP[y][x]?' ('+state.coverHP[y][x]+' HP left)':''),true);return}
+      const dash=pl.dash&&state.units[pl.dash.id],ally=pl.ally!=null&&state.units[pl.ally];
+      say(pos+' · costs '+pl.cost+' of '+pl.allow+' tiles'+(ally?' · TEAM JUMP off '+A.label(ally)+' (+3)':'')+(dash?' · DASH '+A.label(dash)+' −'+pl.dash.n:'')+(pl.warp?' · warps to '+String.fromCharCode(65+pl.warp.x)+(pl.warp.y+1):'')+(A.height(state,{x,y})>=1?' · High ground +20%':'')+(state.caches.some(v=>v.x===x&&v.y===y&&!v.used)?' · Aegis +2':'')+(state.boxes?.some(v=>v.x===x&&v.y===y)?' · ?-block':'')+(state.rule==='relay'&&state.nodes.some(v=>v.x===x&&v.y===y)?' · Relay +1':'')+(pl.vent?' · HOT VENT: −20 if you end your turn here':'')+' · 1 ticket');
     }
     else if(mode==='primary'||mode==='secondary'){
       let info=A.aim(state,u,t||p,slot);
@@ -179,11 +177,11 @@
         const f=forecast(u,t||p,slot);
         if(f?.detail){say((f.friends.length?'Friendly fire · ':'Base damage · ')+f.detail,!!f.friends.length);return}
       }
-      say(info.valid?(t?A.label(t):String.fromCharCode(65+x)+(y+1))+' · '+info.hit+'%'+(info.cover?' damage (half cover)':' hit')+' · '+info.damage+' damage'+(info.flanked?' · FLANKED (+25% crit chance)':'')+(info.elevated?' · HIGH GROUND':'')+(t?.charges?' · Aegis blocks next hit':t?.shield?' · shield halves damage':''):info.reason,!info.valid);
+      say(info.valid?(t?A.label(t):String.fromCharCode(65+x)+(y+1))+' · '+info.hit+'%'+(info.w.status&&info.w.type==='direct'?' · '+info.w.status.toUpperCase()+' on crit '+Math.round((info.critChance||.2)*100)+'%':'')+(info.cover?' damage (half cover)':' hit')+' · '+info.damage+' damage'+(info.flanked?' · FLANKED (+25% crit chance)':'')+(info.elevated?' · HIGH GROUND':'')+(t?.charges?' · Aegis blocks next hit':t?.shield?' · shield halves damage':''):aimWhy(u,t||p,info),!info.valid);
     }
   }
   async function endTurn(){
-    if(busy||!started||state.winner!==null)return;clock=state.meta?.timer||0;coach('turn');sound('turn');let before=snapshot(),result=A.end(state);selected=A.alive(state).find(u=>u.team===state.team)?.id??0;mode='move';slot='primary';if(scene)scene.hover=null;if(result.events.length){
+    if(busy||!started||state.winner!==null)return;undo=null;clock=state.meta?.timer||0;coach('turn');sound('turn');let before=snapshot(),result=A.end(state);selected=A.alive(state).find(u=>u.team===state.team)?.id??0;mode='move';slot='primary';if(scene)scene.hover=null;if(result.events.length){
       busy=true;render();if(scene)await scene.play(result,before);busy=false;
     }
     if(tracking)track(me());render();if(state.winner!==null){
@@ -332,6 +330,7 @@
     }
     if(scene?.threat&&['Escape','1','2','3','4','5','e','E','r','R'].includes(e.key)){clearThreat();return}
     if(e.key==='p'||e.key==='P'){pause();return}
+    if(e.key==='u'||e.key==='U'||(e.ctrlKey&&e.key.toLowerCase()==='z')){e.preventDefault();doUndo();return}
     if(!e.target.closest?.('#keyboardGrid')){const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();padMove(d[0],d[1]);return}if((e.key==='Enter'||e.key===' ')&&pad.cursor&&e.target===$('arena')){e.preventDefault();click(pad.cursor.x,pad.cursor.y);return}if(e.key==='['||e.key===']'){cycleHero(e.key===']'?1:-1);return}}
     let action={
       1:'move',2:'primary',3:'secondary',4:'tech0',5:'tech1'
@@ -360,7 +359,7 @@
     const attack=(v,n)=>v?stat(n,v.name,v.damage+' dmg · '+v.range+' tiles'):'';
     const selectSquad=squad.map(v=>'<button class="mini '+(v===t?'active':'')+'" data-unit="'+v.id+'" aria-label="'+A.label(v)+'">'+portrait(v.c,v.team,v.skin)+'</button>').join('');
     dialog('<div class="who"><div><span class="eyebrow">'+teamName(t.team)+' squad · '+cls.role+'</span><h2>'+cls.name+'</h2><div class="minis">'+selectSquad+'</div></div><div class="face">'+portrait(t.c,t.team,t.skin)+'</div></div>'+
-      '<div class="fields">'+stat('♥','Health',t.hp+' / '+t.max)+stat('↗','Movement',A.moveRange(t)+' tiles')+stat('↯','Dash',cls.dash+' dmg')+attack(w,'◎')+attack(cls.secondary,'✦')+stat('◆','Elevation',A.height(state,t)>=1?'High · +20%':'Ground')+'</div>'+
+      '<div class="fields">'+stat('♥','Health',t.hp+' / '+t.max)+stat('↗','Movement',A.moveRange(t)+' tiles')+stat('↯','Dash',cls.dash+' dmg')+attack(w,'◎')+attack(cls.secondary,'✦')+stat('◆','Elevation',A.height(state,t)>=1?'High · +20%':'Ground')+'</div>'+[w,cls.secondary].filter(Boolean).map(v=>'<p class="skill"><b>'+v.name+' · '+v.damage+' dmg · '+v.range+' tiles</b> '+howWeapon(v)+'</p>').join('')+
       cls.techs.map((z,j)=>'<p class="skill"><b>'+z.name+(t.cooldowns['tech'+j]?' · '+t.cooldowns['tech'+j]+' turns':'')+'</b> '+z.description+'</p>').join('')+
       (statuses(t).length?'<p>'+statuses(t).join(' · ')+'</p>':'')+
       '<div class="choices"><button id="back">Back to battle</button><button id="checkRange" class="primary">'+(enemy?'Show threat':'Follow hero')+' →</button></div>','scout '+(enemy?'rival':''));
@@ -390,7 +389,7 @@
   }
   $('danger').onclick=clearThreat;
   document.addEventListener('click',e=>{if(e.target.closest('button:not(#danger)')&&!e.target.closest('.tools'))clearThreat()},true);
-  $('inspect').onclick=()=>inspectHero(me());
+  $('inspect').onclick=()=>inspectHero(me());$('undoBtn').onclick=doUndo;
   $('rivals').onclick=()=>inspectHero(A.alive(state).find(t=>t.team!==state.team));
   $('enemies').onclick=e=>{
     const chip=e.target.closest('.enemy-chip');
@@ -398,7 +397,21 @@
   };
   function intro(){say(({relay:'End turns on gold beacons. First to '+state.target+' wins. Tap inside blue to move.',reach:'Get any hero onto a gold landing zone before the round limit.',survive:'Stay alive for '+state.limit+' rounds. Reinforcements arrive every round.',boss:'Defeat King Grumble. His guards will shield him.'})[state.rule]||'Eliminate all rivals. Tap inside the blue line to move or choose an action.')}
   /* ===================== Island League: menus, draft, campaign, timer, controller ===================== */
-  var pad={on:false,prev:[],cursor:null,rep:0,dir:''};
+  var pad={on:false,prev:[],cursor:null,rep:0,dir:''},undo=null;
+  // Plain-language weapon rules, shown on buttons, hero info and while aiming.
+  const HOW={direct:'Straight shot. Full cover in the line blocks it; half cover beside the target halves damage. Shoot from the side to flank.',arc:'Lobbed over all cover. Explodes in a 3×3 area and hits allies too.',cone:'90° blast reaching 4 tiles. Hits everyone in the cone, allies included, and chips cover.',melee:'Hits the tile beside you and the 3×3 around it, and smashes all cover there.',mine:'Placed on an empty tile up to 4 away. Explodes when a rival steps beside it.',sentry:'Rolls up to 8 tiles toward the nearest rival, then explodes in a 3×3 area.'};
+  const FXT={burn:'Critical hits Burn: 15 damage and a forced 2-step run.',honey:'Critical hits Honey: no movement next turn.',push:'Critical hits Push 2 tiles; slamming into something deals 15.',bounce:'Hits Bounce the target 2 tiles.'};
+  function howWeapon(w){return HOW[w.type]+(w.status?' '+FXT[w.status]:'')+(w.cooldown?' Recharges after '+w.cooldown+' turns.':'')+(w.name==='Precision rifle'?' Cannot fire after moving.':'')}
+  function aimWhy(u,t,info){
+    const w=A.CLASSES[u.c][slot],d=A.dist(u,t);
+    if(info.reason==='Out of range.')return 'Out of range: '+d.toFixed(1)+' tiles away, '+w.name+' reaches '+w.range+'.';
+    if(info.reason==='Full cover blocks the ray.'){const b=A.ray(u,t).find(q=>A.terrain(state,q)==='full');return 'Blocked by full cover at '+String.fromCharCode(65+b.x)+(b.y+1)+'. Move to flank it, break it, or lob a grenade over it.'}
+    return info.reason;
+  }
+  function doUndo(){
+    if(!undo||busy)return;const q=JSON.parse(undo);state=q.state;selected=q.selected;mode='move';slot='primary';undo=null;
+    if(scene){scene.action=null;scene.hover=null}pad.cursor=null;render();sound('select');say('Move undone and ticket refunded. Pick a different tile.');
+  }
   const PROGRESS='relay-league-progress',CPU=[['rex','Easy'],['scotch','Normal'],['frost','Hard']],ISLANDS=['Cobalt Cay','Ember Grove','Frostfall'];
   let progress={unlocked:1,stars:{}};try{Object.assign(progress,JSON.parse(localStorage.getItem(PROGRESS))||{})}catch{}
   const saveProgress=()=>{try{localStorage.setItem(PROGRESS,JSON.stringify(progress))}catch{}};
@@ -411,7 +424,7 @@
     return goal+(state.limit?'  ·  Round '+Math.min(r,state.limit)+' / '+state.limit:'')+(state.showtime?'  ·  SHOWTIME':'');
   }
   function startMatch(vs,o,meta){
-    hideCoach();epoch++;state=A.create(vs,o.seed??Date.now(),o.map,o.rule,o.opts);state.meta={timer:0,cmd:null,...meta};
+    hideCoach();undo=null;epoch++;state=A.create(vs,o.seed??Date.now(),o.map,o.rule,o.opts);state.meta={timer:0,cmd:null,...meta};
     selected=A.alive(state).find(u=>u.team===0)?.id??0;mode='move';slot='primary';techIndex=0;busy=false;started=true;tracking=true;clock=state.meta.timer;pad.cursor=null;
     if(scene){scene.action=null;scene.effects=[];scene.camera.reset();scene.hover=null;for(let item of scene.texts)item.el.remove();scene.texts=[]}
     closeModal();render();track(me());intro();sound('turn');
@@ -534,7 +547,7 @@
   }
   function padBack(){
     const m=$('modal');if(m.children.length){const b=m.querySelector('#cancelBtn,#back,#reAim,#pResume,#dBack,#cBack,#closeManual,#hContinue,#fightBtn,#reviewBtn');if(b)b.click();return}
-    if(scene?.threat){clearThreat();return}select(selected);
+    if(scene?.threat){clearThreat();return}if(undo){doUndo();return}select(selected);
   }
   function padButton(i){
     const open=$('modal').children.length>0;

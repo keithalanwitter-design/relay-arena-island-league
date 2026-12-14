@@ -141,3 +141,9 @@ body.showtime header{background:linear-gradient(90deg,#4b1d6b,#13405f,#6b3d12);b
 .statrows i{height:8px;border-radius:9px;background:#ffffff18;overflow:hidden}.statrows i b{display:block;height:100%;background:linear-gradient(90deg,#45d9ff,#ffdb50)}.statrows small{text-align:right}
 @media(prefers-reduced-motion:reduce){.dialog .stars b{animation:none}}
 #coach[hidden]{display:none}
+
+.hit-badge.dash{background:#ffb020!important;color:#3b2200!important}.hit-badge.jump{background:#27efbd!important;color:#043b33!important}
+.step-tag{position:absolute;transform:translate(-50%,-50%);min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#0a3d7a;color:#fff;font:900 11px/16px Arial;text-align:center;border:2px solid #7fd8ff;pointer-events:none;z-index:2}
+.step-tag.jump{background:#0f8f78;border-color:#9effe9}.step-tag.dash{background:#b86a00;border-color:#ffd27a}
+.step-tag.cost{height:auto;padding:4px 10px;background:#fff;color:#0b2033;border-color:#ffdb50;font-size:12px;line-height:1.2;white-space:nowrap;box-shadow:0 4px 12px #0005}.step-tag.cost b{font-size:16px}
+#undoBtn{padding:8px 13px;border-radius:10px;background:#5a3a12;border:1px solid #ffdb50;font-size:12px;color:#ffe9a6;margin-right:6px}

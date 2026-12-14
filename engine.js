@@ -396,6 +396,31 @@
     if(box.kind==='aegis'){for(const t of sup?alive(s).filter(v=>v.team===u.team):[u])shield(s,t,{charges:sup?1:2});text=sup?'Aegis for the squad':'Aegis +2'}
     emit(s,{type:'box',kind:box.kind,sup,id:u.id,x:u.x,y:u.y});log(s,label(u)+' opens a '+(sup?'SUPER ':'')+'?-block: '+text+'.');
   }
+  // Explains a move before it happens: cost, spaces left, dash target, ally jumped, warp exit, or why it is blocked.
+  function plan(s,u,x,y){
+    const k=key(x,y),route=moves(s,u).get(k),allow=moveRange(u);
+    if(route){
+      let dash=null;for(const p of route.path){const e=alive(s).find(t=>t.team!==u.team&&(t.id===p.enemy||man(t,p)<=1));if(e){dash={id:e.id,n:dashOf(u)};break}}
+      const pipe=s.pipes.findIndex(p=>p.x===x&&p.y===y),exit=pipe>=0?s.pipes[1-pipe]:null,cap=allow+(route.jump?3:0);
+      return {ok:true,cost:route.cost,allow:cap,left:cap-route.cost,jump:route.jump,ally:route.path.find(q=>q.ally!==null)?.ally??null,dash,warp:exit&&!at(s,exit.x,exit.y)?{x:exit.x,y:exit.y}:null,path:route.path,vent:onVent(s,{x,y})};
+    }
+    const t=at(s,x,y),tile=terrain(s,{x,y});let reason;
+    if(!inside(x,y))reason='Outside the arena.';
+    else if(u.hasMoved)reason=label(u)+' already moved this turn.';
+    else if(u.honeyActive)reason='Honey: '+label(u)+' cannot move this turn.';
+    else if(x===u.x&&y===u.y)reason=label(u)+' is standing here.';
+    else if(t)reason='Occupied by '+(t.team===u.team?'ally ':'rival ')+label(t)+'.';
+    else if(tile==='full')reason='Full cover blocks movement. Break it or go around.';
+    else if(tile==='half')reason='Crate: a team jump can vault over it, but nobody can stop on it.';
+    else if(tile==='water')reason='Water: cross a bridge, take a pipe, or team-jump over it.';
+    else{
+      const far=moves(s,{...u,moveRange:60,hasMoved:false}).get(k);
+      if(far)reason='Too far: '+far.cost+' tiles away'+(far.jump?' even with a team jump':'')+'. '+label(u)+' moves '+allow+(far.jump?' (+3 when jumping)':'')+'.';
+      else if(tile==='high')reason='High ground: climb a ramp or team-jump up to it.';
+      else reason='No route: cover, water or rivals block every path.';
+    }
+    return {ok:false,reason};
+  }
   function pickup(s,u){
     let box=s.boxes.find(b=>b.x===u.x&&b.y===u.y);if(box)openBox(s,u,box);
     let cache=s.caches.find(p=>!p.used&&p.x===u.x&&p.y===u.y);if(cache){
@@ -786,7 +811,7 @@
     static end=end;static guard=guard;
   }
   return {
-    W,H,maps,CLASSES,label,spawnBoxes,timeUp,Unit,Weapon,CombatSystem,StatusManager,TurnManager,key,inside,dist,man,create,alive,at,terrain,height,ray,aim,shot:aim,moves,move,attack,technique,end,ai,rand,damage,coverDamage,statusEffect,shield,reaction,coneCells,moveRange
+    W,H,maps,CLASSES,label,plan,spawnBoxes,timeUp,Unit,Weapon,CombatSystem,StatusManager,TurnManager,key,inside,dist,man,create,alive,at,terrain,height,ray,aim,shot:aim,moves,move,attack,technique,end,ai,rand,damage,coverDamage,statusEffect,shield,reaction,coneCells,moveRange
   }
   ;
 }

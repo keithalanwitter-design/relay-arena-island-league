@@ -18,17 +18,27 @@ Squad tactics on floating islands. Open `index.html` in a modern WebGL browser. 
 - **Hot vents** (versus option, and some campaign levels) burn whoever ends their own turn on them for 20.
 - **Round limit:** when time runs out, Relay is decided by score, then knockouts, then remaining health. Elimination is decided by knockouts, then remaining health.
 
+## Reading the board
+
+- **Hover or tap a tile** to preview the move before you commit:
+  - The route is numbered step by step, with a chip at the end showing the cost against your allowance, for example "6 / 9 tiles · JUMP · DASH".
+  - The ally you will bounce off shows **TEAM JUMP +3**, and the rival you will slam shows **⚡ DASH −30**.
+  - A pipe draws a line to the exit it will warp you to.
+- **Unreachable tiles say why:** occupied, full cover, crate, water, high ground without a ramp, or "Too far: 8 tiles away, Atlas moves 6".
+- **Undo move** (button, U, or B on a controller) puts your hero back and refunds the ticket. It isn't offered after a move that dashed, opened a ?-block or triggered a trap.
+- **Weapons explain themselves** on their buttons, in Hero info and while aiming. The line of fire turns green for a clear 100% shot, yellow for half cover, and red to the exact tile that blocks it. Out-of-range shots say how far away the target is.
+
 ## Controls
 
 - **Mouse / touch:** pick a portrait. Tap a blue tile to move, or a red-ringed enemy to attack. Turquoise routes go through an ally for a longer vault. Drag to orbit, Shift or right-drag to pan, scroll or pinch to zoom.
-- **Keyboard:** arrows move the cursor, Enter acts, `[` and `]` switch heroes, 1–5 choose actions, E ends the turn, P pauses and R resets the camera. Grid opens the accessible tile grid.
+- **Keyboard:** arrows move the cursor, Enter acts, `[` and `]` switch heroes, 1–5 choose actions, E ends the turn, U undoes a move, P pauses and R resets the camera. Grid opens the accessible tile grid.
 - **Controller** (Xbox, PlayStation, Switch Pro, Steam Deck):
 
 | Button | Action |
 |---|---|
 | D-pad / left stick | Move the cursor or navigate menus |
 | A | Select / confirm |
-| B | Back / cancel |
+| B | Back / cancel / undo move |
 | X | Map view |
 | Y | End turn |
 | LB / RB | Switch hero |
@@ -45,4 +55,4 @@ Squad tactics on floating islands. Open `index.html` in a modern WebGL browser. 
 - `scene.js` draws the original characters, terrain and effects with native WebGL. All artwork is generated in code.
 - `ui.js` handles menus, the draft, the campaign map, input (including gamepad), local saves, synthesized sound and turn flow.
 
-Run `node tests/engine.test.cjs` to check the rules. It covers 45 mechanic groups, 30 seeded classic matches, every campaign level played computer vs computer, and versus matches with ?-blocks and round limits.
+Run `node tests/engine.test.cjs` to check the rules. It covers 46 mechanic groups, 30 seeded classic matches, every campaign level played computer vs computer, and versus matches with ?-blocks and round limits.
