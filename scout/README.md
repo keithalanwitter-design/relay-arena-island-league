@@ -1,25 +1,27 @@
-# Blast Brigade • Scout Edition
+# Blast Brigade • Island Tour
 
 [Play in your browser](https://keithalanwitter-design.github.io/relay-arena-island-league/scout/)
 
-Pick three of six heroes. To swap one, tap a + portrait and then the numbered hero to replace. Tap Deploy squad. Use Squads to start another battle. An unfinished game and campaign stars are saved in this browser when storage is available.
+## Getting started
 
-- Solo lets you choose an AI opponent, a battlefield and Elimination, Relay or Blitz.
-- Pass & play lets each player draft a team on the same device. Choose Alternate picks to take turns choosing from a single roster. Undo reverses one pick. Auto-pick fills the remaining slots. Free pick allows matching heroes on opposite teams. There is no network matchmaking.
-- Campaign unlocks three missions in order. Win, keep all three heroes standing, and finish within the target number of rounds to earn all three stars.
+Pick three heroes. Tap a + portrait and then a numbered hero to swap. Tap the arena picture to see seven islands. In Solo and Campaign, change AI difficulty before deploying. Choose Squads to start a new game or return to an unfinished one.
 
-## On the battlefield
+Three tickets are shared each turn. A hero can move, attack and use a technique once each. Tap a blue destination to preview it. Teal routes use a team jump. Moving beside a rival deals dash damage. Confirm or tap again to commit. Use Threats to see rival primary aim from current positions. Red means one, pink means multiple, amber means all are affected by cover. Enemies may move or use splash and secondary attacks outside that area.
 
-Spend three shared tickets each turn. Each hero can move once, attack once and use one technique. Primary and secondary share the attack. Tap blue tiles for movement or teal tiles for a team jump. Tap a destination or target to preview the action and confirm to spend the ticket. A second tap on the same target confirms it too. Tap × to cancel. End turn hands control to the other squad.
+- Elimination ends when a team is defeated. Blitz ends after six rounds or a wipeout. Highest percentage of starting squad HP wins, with draws at matching scores to one decimal place.
+- Relay scores after Coral plays. A rival on a neighboring cardinal tile contests the point. Lead with 12+ or eliminate all opponents. A tie at 12+ switches to center-only overtime.
+- Pass & play on one device supports free or alternating picks, Undo and Auto-pick. There is no remote matchmaking.
+- Six campaign missions award stars for winning, preserving the whole squad and meeting the round target. Hot grates cost 25 HP at turn end. Flank the Shieldbearer or lob over his shield. The Forge King calls up to three Sparks and gains damage and range at half health. Defeating him ends the finale.
+- AI levels change how the same rivals choose actions. Beginner explores a range of plans. Easy favors nearby targets. Medium checks dangerous landings and mines. Hard adds reaction risk, contests, healing and limited follow-up planning. Expert compares more plans and looks ahead even on the last ticket to evaluate immediate outcomes. No level grants extra health, damage or tickets.
 
-Turn on Threats (X) to keep rival primary ranges visible as you move. Red marks one rival, pink marks multiple and amber means all incoming primary attacks are affected by half cover. Move previews report the potential attackers at your actual destination, including warp exits. This estimate uses current positions and regular hits. It excludes movement, splash from nearby impacts, secondary attacks, shields and special effects.
+## Controls and saves
 
-In Blitz both teams play up to six rounds. Defeat all rivals or keep the highest percentage of starting squad HP. Scores are rounded to one decimal place and ties are draws.
+Drag to rotate and pinch or scroll to zoom. Map fits the island. Hero returns to the selected character. Log shows up to 60 events. Select the question mark for more controls. Grid works with arrows and Enter. Use 1–5 for actions, X for threats, E to pass, R for the map and Escape to cancel.
 
-In Relay both teams score after Coral plays. Hold a beacon without a rival on a neighboring cardinal tile for one point. Lead with at least 12 points at the end of a round or defeat all rivals to win.
+For browsers with standard gamepad support, press a button to activate the controller. D-pad or left stick navigates. A selects and confirms, B goes back. Bumpers cycle heroes, triggers cycle actions. X toggles threats, Y asks to end the turn. Start opens Squads. On menus use the bumpers to step between controls and left/right to change difficulty. Hardware support varies by browser.
 
-Drag to rotate, pinch or scroll to zoom, tap Map to see the island and Hero to follow the selected hero. Rivals lets you inspect enemy stats and threat range. Open ? for the field manual. Grid supports arrow keys and Enter and works without WebGL.
+Saves stay in this browser on the same origin. The Scout save slot is retained. For the original three missions, the higher star count in Lighthouse Falls or Scout carries forward when available. The offline file uses separate browser storage. For matches begun before the update, MVP credit begins with the first action after upgrading.
 
 ## Development
 
-Serve this directory on an HTTP server. No build step or external runtime dependencies are required. Run `node checks.cjs 12` from this folder to exercise the rules and simulate 324 matches across four maps and three missions. These matches test the game logic and give a rough estimate of balance. Human play can produce different results.
+Serve these files together over HTTP. No build step. Run `node checks.cjs 6` for rule checks and 288 seeded match simulations. Run `node balance.cjs 6` for 210 matches against a fixed baseline using identical hero rosters, rotating starters and all seven boards. Those results compare bots and do not measure human difficulty.

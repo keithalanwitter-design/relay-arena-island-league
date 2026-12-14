@@ -17,7 +17,7 @@ assert(!A.move(s,2,1,8).ok);A.end(s);assert.equal(s.tickets,3);
 s=fresh();assert(A.move(s,2,4,10).ok);assert.equal(s.units[2].x,16);
 s=fresh();s.score[0]=11;Object.assign(s.units[0],s.nodes[0]);A.end(s);assert.equal(s.score[0],11);assert.equal(s.winner,null);A.end(s);assert.equal(s.winner,0);
 s=fresh();Object.assign(s.units[0],s.nodes[0]);A.end(s);Object.assign(s.units[3],{x:10,y:3});A.end(s);assert.deepEqual(s.score,[0,0]);
-s=fresh();Object.assign(s.units[0],s.nodes[0]);Object.assign(s.units[3],s.nodes[2]);s.score=[11,11];A.end(s);A.end(s);assert.deepEqual(s.score,[12,12]);assert.equal(s.winner,null);
+s=fresh();Object.assign(s.units[0],s.nodes[0]);Object.assign(s.units[3],s.nodes[2]);s.score=[11,11];A.end(s);A.end(s);assert.deepEqual(s.score,[12,12]);assert.equal(s.winner,null);assert.deepEqual(s.nodes,[{x:10,y:6}]);
 s=fresh();s.rule='reach';s.turn=11;A.end(s);assert.equal(s.winner,1);
 s=fresh();s.rule='reach';Object.assign(s.units[3],{x:17,y:6});Object.assign(s.units[0],{x:18,y:6});A.move(s,0,19,6);assert.equal(s.winner,0);
 s=fresh();s.rule='boss';s.units[3].hp=0;A.technique(s,0);assert.equal(s.winner,0);
@@ -54,10 +54,23 @@ for(const result of [-1,0,1]){
 }
 console.log('Exposure, exclusive picks, auto-draft and Blitz passed.');
 console.log('Structure, tickets, healing, dash, gates, scoring and objectives passed.');
+s=A.create('ai',44,5,'boss',[[0,1,2],[1,3,0]],4,5);
+const king=s.units[3],bear=s.units[4];
+assert(king.forge);assert(A.guarded({x:15,y:9},bear));assert(!A.guarded({x:19,y:8},bear));
+A.damage(s,king,190,'hit',s.units[0]);assert.equal(s.units[0].dealt,190);assert(king.enraged);assert.equal(A.weapon(s,king).damage,48);
+Object.assign(s.units[2],{x:2,y:6});const health=s.units[2].hp;
+A.end(s);assert.equal(s.units[2].hp,health-25);assert(s.events.some(e=>e.type==='lava'));
+A.end(s);A.end(s);assert(s.units.some(v=>v.minion));
+s=fresh();A.damage(s,s.units[3],500,'hit',s.units[0]);assert.equal(s.units[0].dealt,s.units[3].max);
+for(let map=4;map<A.maps.length;map++){
+ const state=A.create('local',1,map);
+ for(const pos of state.pipes)assert(!state.caches.some(q=>A.man(pos,q)===0));
+}
+console.log('Forge boss, flank, lava, summons and damage credit passed.');
 const games=Number(process.argv[2]||2);
 for(const rule of ['relay','elimination','blitz','campaign']){
  let first=0,n=0,warps=0,turns=0,blue=0;
- for(let j=0;j<(rule==='campaign'?3:4);j++)for(let a=1;a<=games;a++)for(let starter of (rule==='campaign'?[0]:[0,1])){
+ for(let j=0;j<(rule==='campaign'?A.missions.length:A.maps.length);j++)for(let a=1;a<=games;a++)for(let starter of (rule==='campaign'?[0]:[0,1])){
   const mis=rule==='campaign'?A.missions[j]:null,team=[0,1,2,3,4,5].map(k=>(k+a)%6).slice(0,3);
   let s=A.create('ai',a,mis?.map??j,mis?.rule??rule,[team,mis?.foes??team],mis?.style??1,mis?j:-1);
   s.team=starter;
