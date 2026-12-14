@@ -97,7 +97,7 @@
            <div class="chips stages">${missionList}</div><div class="order"><b>${match.name}</b> · ${A.maps[match.map]}<p>${match.goal}</p>
            <div class="opposition">${match.foes.map((k,i)=>'<span>'+portrait(k)+(stage===5&&i===0?'Forge King':stage>=3&&k===3?'Shieldbearer':A.CLASSES[k].name)+'</span>').join('')}</div>
            <small>★ Win &nbsp; ★ All 3 survive &nbsp; ★ Finish in ${match.par} rounds</small></div>`:
-           `<div class="mapline">Arena <span>21 × 13</span></div>
+           `<div class="mapline">Arena <span>23 × 13</span></div>
             <div class="terrain"><button id="prevMap" aria-label="Previous arena">‹</button><button id="arenaSelect" aria-label="Choose arena">${landscape(map)}<span><b>${A.maps[map]}</b><small>${terrainNames[map]} · ${map+1}/7</small></span></button><button id="nextMap" aria-label="Next arena">›</button></div>
             <div class="chips">${tabs('rule',[['elimination','Elimination'],['relay','Relay'],['blitz','Blitz']],rule)}</div>
             <p class="ruleHint">${ruleHint}</p>
@@ -143,10 +143,10 @@
       const enemy=story?match.foes:kind==='local'?squads[1]:[[0,4,3],[1,3,2],[5,2,4],[1,3,2],[0,1,5],[1,3,4],[2,4,5]][map];
       const picks=[squads[0].slice(),enemy.slice()];
       epoch++;state=A.create(kind==='local'?'local':'ai',Date.now(),story?match.map:map,story?match.rule:rule,picks,plan.level,story?stage:-1);
-      state.draft=duel;showRisk=false;selected=0;mode='move';slot='primary';techIndex=0;busy=false;started=true;tracking=true;hasMatch=true;
+      state.draft=duel;showRisk=false;selected=0;mode='move';slot='primary';techIndex=0;busy=false;started=true;tracking=false;hasMatch=true;
       if(scene){scene.action=null;scene.effects=[];scene.camera.reset();scene.hover=null;scene.tremors.clear();for(let item of scene.texts)item.el.remove();scene.texts=[]}
       $('journal').hidden=true;$('keyboardGrid').classList.toggle('open',!scene);$('gridToggle').setAttribute('aria-expanded',!scene);
-      closeModal();render();track(me());intro();sound('turn');
+      closeModal();render();intro();sound('turn');
       if(story&&stage===0&&!readStore('scout-coach',false))coach()
     };
   }
@@ -182,6 +182,10 @@
     }
 
     document.body.dataset.map=state.map;
+    document.body.dataset.side=state.team;
+    $('routes').disabled=busy||state.winner!==null;
+    $('opponent').textContent=(state.team?'● BLUE':'◆ CORAL')+' ›';
+    $('activeLabel').textContent=(state.team?'◆ CORAL':'● BLUE')+(state.mode==='ai'?state.team?' · CPU':' · YOU':' SQUAD');
     const held=state.nodes.filter(n=>A.scoring(state,n,state.team)).length;
     $('endBtn').innerHTML='End turn <span>'+(held&&state.rule==='relay'?'+'+held:'➜')+'</span>';
     $('newBtn').disabled=busy;$('inspect').disabled=busy;
@@ -207,8 +211,12 @@
       b.title=w?w.damage+' damage · Range '+w.range:tech?tech.description:'Move up to '+u.moveRange+' tiles';
       $(key+'Badge').textContent=cd?'CD '+cd:b.disabled&&state.tickets&&!busy?(key==='primary'&&u.c===2&&u.hasMoved?'MOVED':'USED'):w?w.damage+' DMG · '+w.range+' RNG':tech?'CD '+tech.cooldown+' · 1 TKT':u.moveRange+' TILES';
     }
+    if(scene)scene.locked=busy;
     scene?.update(state,selected,mode,slot,techIndex);
     const reach=scene?.range||A.moves(state,u);
+    if(u.honeyActive)$('moveBadge').textContent='HONEY · LOCKED';
+    else if(u.hasMoved)$('moveBadge').textContent='MOVE USED';
+    if(scene&&!armed)scene.hover=null;
     const riskVisible=showRisk&&!busy&&state.winner===null&&!scene?.threat;
     $('risk').disabled=busy||state.winner!==null;
     $('risk').setAttribute('aria-pressed',String(riskVisible));
@@ -230,8 +238,11 @@
         }
       }
       const feature=tile==='lava'?'♨':goal?'★':on(state.pipes)?'⇄':on(state.caches)?'⬡':on(state.mines)?'✹':({full:'██',half:'▃',water:'≈',ramp:'↗',high:'▲'})[tile];
-      if(v)b.textContent=A.label(v).slice(0,2)+' '+v.hp;
-      else if(feature)b.textContent=feature;
+      if(v)b.textContent=(v.team?'◆':'●')+A.label(v).slice(0,2)+' '+v.hp;
+      else if(reach.get(k)?.jump&&mode==='move'&&!feature){b.textContent='↗ '+b.textContent;b.classList.add('spring')}
+      if(!v&&mode==='move'&&reach.has(k))b.setAttribute('aria-label',b.getAttribute('aria-label')+', '+routeSummary(reach.get(k)));
+      if(!v&&feature)b.textContent=feature;
+
       if(goal&&state.rule==='reach')b.setAttribute('aria-label',b.getAttribute('aria-label')+', goal flag');
     }
     if(hasMatch&&!busy&&started&&(state.winner!==null||!(state.team===1&&state.mode==='ai'))){
@@ -241,7 +252,7 @@
   }
   function select(id){
     cancelPlan();
-    if(busy||state.winner!==null)return;let u=state.units[id];if(!u||u.hp<=0||u.team!==state.team)return;selected=id;mode=u.hasMoved&&!u.hasAttacked&&u.c!==2?'primary':'move';slot='primary';if(tracking)track(u);sound('select');if(scene)scene.hover=null;render();say(A.CLASSES[u.c].techs.map(t=>t.name+': '+t.description).join(' '));
+    if(busy||state.winner!==null)return;let u=state.units[id];if(!u||u.hp<=0||u.team!==state.team)return;selected=id;mode=u.hasMoved&&!u.hasAttacked&&u.c!==2?'primary':'move';slot='primary';if(tracking)track(u);sound('select');if(scene)scene.hover=null;render();say(moveHint(u));
   }
   async function execute(fn){
     if(busy||!started)return;let token=epoch,before=snapshot(),result=fn();if(!result.ok){
@@ -258,7 +269,7 @@
       let reason=A.TurnManager.guard(state,u,'move');if(reason||u.honeyActive){
         say(reason||'Honey prevents movement and jumps.',true);return;
       }
-      mode='move';say('Choose a blue tile. Routes through allies grant +3 movement and vault cover.');
+      mode='move';say(moveHint(u));
     }
     else if(action==='primary'||action==='secondary'){
       let reason=A.TurnManager.guard(state,u,'attack'),w=A.CLASSES[u.c][action];if(reason||!w||u.cooldowns[action]||action==='primary'&&u.c===2&&u.hasMoved){
@@ -312,16 +323,70 @@
     if(!hits.length)return 'Outside primary aim';
     return 'In range of '+hits.map(h=>h.name+(h.cover?' (half)':'')).join(', ')
   }
+  function moveHint(u){
+    if(!state.tickets)return 'No tickets left. End turn to refresh your squad.';
+    if(u.honeyActive)return 'Honey stops movement this turn. Mint’s Bloom can clear it.';
+    if(u.hasMoved)return 'Already moved. Choose another hero to move again.';
+    if(!A.moves(state,u).size)return 'No free landings. Clear cover or move a teammate first.';
+    return 'Blue tiles walk · Teal tiles jump via an ally (+3) · Gold tunnels connect. Try Routes.'
+  }
+  function blockReason(u,p){
+    if(u.honeyActive||u.hasMoved||!state.tickets)return moveHint(u);
+    const terrain=A.terrain(state,p);
+    if(terrain==='water')return 'You can jump over water, but cannot land on it. Try a teal tile beyond it.';
+    if(terrain==='half')return 'Low cover. Jump over it via an ally, or go around.';
+    if(terrain==='full')return 'Tall cover blocks walking and jumping. Go around or break it.';
+    if(terrain==='high'&&A.height(state,u)<1)return 'Reach high ground by ramp or team jump. Try Routes.';
+    return 'Beyond this move’s range. Use Routes to preview a reachable landing.'
+  }
+  function springName(d){
+    const launch=d.path.find(q=>q.ally!=null);
+    return launch?A.label(state.units[launch.ally]):'ally'
+  }
+  function tunnelHint(d,u){
+    const exit=A.gateExit(state,d),other=A.at(state,exit.x,exit.y);
+    return other&&other.id!==u.id?'Exit occupied · stay on '+cell(d):'Tunnel '+cell(d)+' → '+cell(exit)
+  }
+  function routeSummary(d){
+    const u=me(),jump=d.jump?'Via '+springName(d)+' (+3) · ':'';
+    return jump+(A.gateExit(state,d)?tunnelHint(d,u):cell(d))+' · '+d.cost+(d.cost===1?' step':' steps')
+  }
+  $('routes').onclick=()=>{
+    if(busy||state.winner!==null)return;
+    const u=me(),options=[...A.moves(state,u).values()];
+    const advance=p=>(p.x-u.x)*(u.team?-1:1);
+    const choices=options.filter(p=>!A.gateExit(state,p)).sort((a,b)=>advance(b)-advance(a)||a.cost-b.cost);
+    const examples=[
+      ['Walk',choices.find(p=>!p.jump&&p.y===u.y&&advance(p)>0)||choices.find(p=>!p.jump),'No walking route.'],
+      ['Jump',choices.find(p=>p.jump),'Move closer to a teammate first.'],
+      ['Tunnel',options.find(p=>A.gateExit(state,p)),state.pipes.some(p=>A.at(state,p.x,p.y))?'Tunnel occupied. Land on a free entrance.':'No tunnel in reach. Move closer first.']
+    ];
+    const available=state.tickets&&options.length;
+    const rows=available?examples.map(([name,d,no],i)=>'<button class="sample" data-route="'+i+'" '+(d?'':'disabled')+'><b>'+name+'</b><span>'+(d?routeSummary(d)+' ›':no)+'</span></button>').join(''):'<p>'+moveHint(u)+'</p>';
+    dialog('<span class="eyebrow">'+teamName(u.team)+' · '+A.label(u)+' · '+A.moveRange(u)+' tiles</span><h2>Preview a route</h2><p>Pick a destination, then confirm to spend one ticket. You can cancel any preview.</p>'+rows+
+      '<p><b>Blue tiles</b> are walks. <b>Teal tiles</b> automatically route through an ally for +3 range over low cover or water. You can also climb ramps.</p>'+
+      '<p><b>Gold tunnels</b> connect '+cell(state.pipes[0])+' and '+cell(state.pipes[1])+'. Stop on one to cross. If the other end is occupied, you stay at the entrance.</p>'+
+      '<button id="back">Back to battle</button>','route-guide');
+    $('back').onclick=closeModal;
+    for(const b of $('modal').querySelectorAll('[data-route]:not(:disabled)'))b.onclick=()=>{
+      const d=examples[Number(b.dataset.route)][1];
+      closeModal();
+      if(scene){tracking=false;scene.camera.reset();$('keyboardGrid').classList.remove('open');$('gridToggle').setAttribute('aria-expanded','false')}
+      mode='move';slot='primary';render();planMove(u,d);say(routeSummary(d)+' · Confirm or cancel.')
+    }
+  };
   function planMove(u,p){
     const d=A.moves(state,u).get(A.key(p.x,p.y));
-    if(!d){cancelPlan();say('Choose a reachable tile inside the boundary.',true);return}
+    if(!d){cancelPlan();say(blockReason(u,p),true);return}
     let sim=JSON.parse(JSON.stringify(state)),r=A.move(sim,u.id,p.x,p.y);
     if(!r.ok){cancelPlan();say(r.reason,true);return}
     const notes=[d.cost+(d.cost===1?' step':' steps')];
-    if(r.jump)notes.push('team jump');
+    if(r.jump)notes.push('Jump via '+springName(d)+' (+3)');
+    const exit=A.gateExit(state,p);
+    if(exit&&!A.man(r.end,p)&&sim.units[u.id].hp)notes.push('Exit occupied · no transfer');
     for(const e of r.events){
       if(e.type==='dash')notes.push('dash −'+e.n);
-      if(e.type==='warp')notes.push('gate → '+cell(e.end));
+      if(e.type==='warp')notes.push('Tunnel '+cell(p)+' → '+cell(e.end));
       if(e.type==='reaction')notes.push('reaction risk');
       if(e.type==='mine')notes.push('mine');
       if(e.type==='shield')notes.push('shield')
@@ -334,7 +399,7 @@
     else if(sim.winner===null)notes.push(describeRisk(A.exposure(sim,r.end)));
     if(moved.hp&&A.terrain(sim,r.end)==='lava')notes.push('Hot grate −25 HP at turn end');
     if(moved.hp&&state.rule==='reach'&&A.man(r.end,state.goal)===0)notes.push('Mission goal');
-    arm('m'+cell(p),'Move to '+cell(p),notes.join(' · '),()=>execute(()=>A.move(state,u.id,p.x,p.y)),p)
+    arm('m'+cell(p),(r.path.some(q=>q.warp)?'Tunnel to ':r.jump?'Jump to ':'Move to ')+cell(r.end),notes.join(' · '),()=>execute(()=>A.move(state,u.id,p.x,p.y)),p)
   }
   function planShot(u,t,s){
     const info=A.aim(state,u,t,s),guard=A.TurnManager.guard(state,u,'attack');
@@ -395,10 +460,9 @@
     }
     if(mode==='move'){
       let d=(scene?.range||A.moves(state,u)).get(A.key(x,y));
-      if(!d&&state.coverHP[y][x])say((state.tiles[y][x]==='half'?'Half cover':'Full cover')+' · '+state.coverHP[y][x]+' HP · Use a heavy attack or Echo’s rifle to break it.');
-      if(!d&&state.tiles[y][x]==='water')say('Channel · Cross by bridge or jump from an ally.');
+      if(!d){say(t?teamName(t.team)+' · '+A.label(t)+' · '+t.hp+' HP · Tap base to select':blockReason(u,p));return}
       if(d){
-        let dash=d.path.some(p=>A.alive(state).some(e=>e.team!==u.team&&A.man(e,p)<=1)),pipe=state.pipes.find(v=>v.x===x&&v.y===y);say(String.fromCharCode(65+x)+(y+1)+' · '+d.cost+(d.cost===1?' tile':' tiles')+(state.tiles[y][x]==='lava'?' · Hot grate −25 HP':'')+(d.jump?' · TEAM JUMP (+3)':'')+(dash?' · DASH '+A.CLASSES[u.c].dash:'')+(pipe?' · warp to the opposite pipe':'')+(A.height(state,d)>=1?' · High ground +20%':'')+(state.caches.some(v=>v.x===x&&v.y===y&&!v.used)?' · Aegis +2':'')+(state.rule==='relay'&&state.nodes.some(v=>v.x===x&&v.y===y)?' · Relay beacon':'')+' · 1 ticket');
+        let dash=d.path.some(p=>A.alive(state).some(e=>e.team!==u.team&&A.man(e,p)<=1)),pipe=state.pipes.find(v=>v.x===x&&v.y===y);say(String.fromCharCode(65+x)+(y+1)+' · '+d.cost+(d.cost===1?' tile':' tiles')+(state.tiles[y][x]==='lava'?' · Hot grate −25 HP':'')+(d.jump?' · Jump via '+springName(d)+' (+3)':'')+(dash?' · DASH '+A.CLASSES[u.c].dash:'')+(pipe?' · '+tunnelHint(pipe,u):'')+(A.height(state,d)>=1?' · High ground +20%':'')+(state.caches.some(v=>v.x===x&&v.y===y&&!v.used)?' · Aegis +2':'')+(state.rule==='relay'&&state.nodes.some(v=>v.x===x&&v.y===y)?' · Relay beacon':'')+' · 1 ticket');
       }
     }
     else if(mode==='primary'||mode==='secondary'){
@@ -431,10 +495,21 @@
       if($('modal').children.length){
         await wait(400);continue;
       }
-      let q=A.ai(state);if(!q)break;selected=q.id;mode=q.kind==='attack'?q.slot:q.kind==='tech'?'tech':'move';slot=q.slot||'primary';techIndex=q.index||0;let before=snapshot(),result=q.kind==='move'?A.move(state,q.id,q.x,q.y):q.kind==='attack'?A.attack(state,q.id,q.target,q.slot):A.technique(state,q.id,q.target??q.id,q.index||0);if(!result.ok){
+      let q=A.ai(state);if(!q)break;selected=q.id;mode=q.kind==='attack'?q.slot:q.kind==='tech'?'tech':'move';slot=q.slot||'primary';techIndex=q.index||0;
+      if(q.kind==='move'&&scene){
+        const d=A.moves(state,me()).get(A.key(q.x,q.y));
+        if(d&&(d.jump||A.gateExit(state,d))){
+          scene.reveal=d;render();
+          say('◆ Coral · '+A.label(me())+(d.jump?' · Team jump ':' · ')+routeSummary(d));
+          await wait(1350);
+          scene.reveal=null;
+          if(token!==epoch)return;
+        }
+      }
+      let before=snapshot(),result=q.kind==='move'?A.move(state,q.id,q.x,q.y):q.kind==='attack'?A.attack(state,q.id,q.target,q.slot):A.technique(state,q.id,q.target??q.id,q.index||0);if(!result.ok){
         say(result.reason);break;
       }
-      if(tracking)track(me());cues(result);render();say(state.log[0]);if(scene)await scene.play(result,before);await wait(350);
+      if(tracking)track(me());cues(result);render();say(state.log[0]);if(scene)await scene.play(result,before);await wait(result.jump||result.path?.some(p=>p.warp)?900:350);
     }
     if(token!==epoch)return;busy=false;if(state.winner!==null){
       render();victory();return;
@@ -454,11 +529,11 @@
 
 
   function coach(){
-    dialog('<span class="eyebrow">FIRST LANDING · QUICK GUIDE</span><h2>Make three plays</h2><p>Spend three shared tickets. Each hero can move, attack and use a technique once per turn.</p><p><b>1 · Move.</b> Tap a blue tile and check the preview. Teal routes jump from an ally. Passing beside a rival deals dash damage.</p><p><b>2 · Check your landing.</b> Turn on Threats. Red means one rival can aim here. Pink means several. Amber means half damage.</p><p><b>3 · Commit.</b> Confirm or tap the same target again. Tap Map for the whole island. Use End turn when ready.</p><button class="primary" id="dismissCoach">Start battle →</button>');
+    dialog('<span class="eyebrow">FIRST LANDING · QUICK GUIDE</span><h2>Make three plays</h2><p>Spend three shared tickets. Each hero can move, attack and use a technique once per turn.</p><p><b>1 · Move.</b> Tap a blue tile and check the preview. Tap a teal landing to jump via an ally for +3 range. Stop on a gold tunnel to cross. Routes shows examples. Passing beside a rival deals dash damage.</p><p><b>2 · Check your landing.</b> Turn on Threats. Red means one rival can aim here. Pink means several. Amber means half damage.</p><p><b>3 · Commit.</b> Confirm or tap the same target again. Tap Map for the whole island. Use End turn when ready.</p><button class="primary" id="dismissCoach">Start battle →</button>');
     $('dismissCoach').onclick=()=>{save('scout-coach',true);closeModal()}
   }
   function manual(back=false){
-    dialog('<span class="eyebrow">BLAST BRIGADE · FIELD MANUAL</span><h2>Control the chaos.</h2><p>Each island spans a 21 × 13 grid. In Lava Foundry, glowing grates cost 25 HP at the end of your squad’s turn. Shieldbearers halve direct hits from the front. Flank them or lob over their guard. Tap a tile or target for a preview, then confirm or tap the same spot again. In Relay, both squads score 1 point per gold beacon held at the end of each round, after Coral plays. An adjacent enemy contests the beacon and stops scoring. Lead with 12+ after a full round, or wipe out the other squad. Tied at 12+? Only the center beacon scores in overtime. Elimination ends only on a wipeout. Blitz ends after six full rounds or a wipeout. The squad with the highest percentage of starting HP wins. Matching scores to one decimal place give a draw. Water blocks walking. Use a bridge, warp pipe or team jump. Click a friendly portrait to select, then Hero info for a close look.</p><div class="rule-grid"><div><h3>01 / Three tickets. One of each.</h3><p>Each turn has 3 shared tickets. Each hero may move once, attack once (primary OR secondary), and use one technique. All actions cost 1 ticket. M / A / T markers dim as actions are used. A + on End turn shows uncontested beacons held now. Threats (X) marks primary aim from current enemy positions. Amber means all shots cross half cover, pink means multiple rivals and red means one. Rivals may move, use splash attacks or trigger reactions outside these tiles. End Turn passes control. Cooldowns tick down at the owner’s turn start.</p></div><div><h3>02 / Angles, arcs & cover</h3><p>Direct rays are blocked by full cover. Half cover adjacent to the target halves damage. A flank ignores the protected face and adds 25% critical chance. High ground adds 20% damage and ignores lower half cover. Grenades arc over all cover. Explosives and cones can hit allies. Target badges show 0 / 50 / 100% (50% uses deterministic damage reduction).</p></div><div><h3>03 / Kinetic movement</h3><p>Move through or next to an enemy for one dash hit. Routes through an ally gain 3 tiles, vault crates, and reach elevated tiles. Teal tiles require a team jump. Dashed arcs show the route. Zip’s Slipstream lets him dash into two different enemies. Ramps also reach high ground. Landing on a warp pipe transfers you to the other pipe when its exit is clear.</p></div><div><h3>04 / Cover & shields</h3><p>Crates have 40 HP. Full cover has 80. Heavy weapons and Echo’s rifle damage cover. Atlas’s hammer instantly breaks all cover in its 3×3 impact zone. Bastion’s barrier halves incoming damage through the enemy turn, but allows displacement. Collect a floating Aegis capsule to absorb the next 2 hits. Dash damage consumes a charge.</p></div><div><h3>05 / Super effects</h3><p>Critical chance is 20%, or 45% when flanking, with +25% damage. Blaster criticals cause Burn: 15 immediate fire damage and a forced 2-step run. Rifle criticals and mines apply Honey: no movement or jumps next turn. Grenades push 2 tiles; blocked pushes deal 15 collision damage. Hammer hits and Bastion dashes Bounce 2 tiles, triggering available mid-air Hero Sight.</p></div><div><h3>06 / Deployables & cloak</h3><p>Sentry bombs travel up to 8 tiles toward the nearest reachable enemy, detonate for 50 in a 3×3 area, and continue at their owner’s next turn if still active. Mines trigger when an enemy enters their tile or a cardinal adjacent tile: 45 splash damage + Honey. Cloak blocks direct targeting and overwatch until Echo’s next turn, and breaks on any weapon use.</p></div></div><div class="rules-roster"><b>ATLAS / VANGUARD</b> · 220 HP · Move 6 · Dash 30 · Blaster 35 / Range 7 · Hammer 55 / CD 2 · Hero Sight CD 3<br><b>FUSE / DEMOLITIONIST</b> · 200 HP · Move 5 · Dash 25 · Grenade 30 / Range 6 · Sentry 50 / CD 2 · Magnet (radius 5) CD 2<br><b>ECHO / SHARPSHOOTER</b> · 160 HP · Move 5 · Dash 20 · Rifle 55 / Range 12 (locked after moving) · Mine 45 / Range 4 / CD 2 · Cloak CD 3<br><b>BASTION / PALADIN</b> · 260 HP · Move 5 · Dash 25 · Boomshot 40 / Range 4 / 90° cone · Barrier 50% / CD 3 · Medic 50 HP / Range 3 / CD 2<br><b>MINT / MEDIC</b> · 175 HP · Move 6 · Dash 20 · Seed pop 32 / Range 6 · Spore pod 45 · Bloom heals 45 and clears Honey within 3 tiles.<br><b>ZIP / SCOUT</b> · 165 HP · Move 7 · Dash 24 · Spark 33 / Range 5 · Flash lob 26 · Slipstream adds 2 tiles, a second dash and a one-hit shield.</div><div class="key-hint">CAMERA: drag orbit · Shift / right-drag pan · wheel / pinch zoom · R reset · Cinematic Camera toggle disables action cuts.<br>GAMEPAD · D-pad to navigate the grid, A to select or confirm, B to go back, bumpers to switch heroes, triggers to cycle actions, X for threats, Y to end turn, Start for squads. In menus use bumpers to move between controls.<br>KEYS: 1 Move · 2 Primary · 3 Secondary · 4 Technique · 5 Medic · E End Turn. Tab to the accessible battlefield grid; arrows navigate and Enter previews. Confirm with the yellow button.</div><button class="primary" id="closeManual">'+(back?'Back to deployment':'Return to arena')+' <span>→</span></button>','rules-dialog');$('closeManual').onclick=back?setup:closeModal;
+    dialog('<span class="eyebrow">BLAST BRIGADE · FIELD MANUAL</span><h2>Control the chaos.</h2><p>Each island spans a 23 × 13 grid. In Lava Foundry, glowing grates cost 25 HP at the end of your squad’s turn. Shieldbearers halve direct hits from the front. Flank them or lob over their guard. Tap a tile or target for a preview, then confirm or tap the same spot again. In Relay, both squads score 1 point per gold beacon held at the end of each round, after Coral plays. An adjacent enemy contests the beacon and stops scoring. Lead with 12+ after a full round, or wipe out the other squad. Tied at 12+? Only the center beacon scores in overtime. Elimination ends only on a wipeout. Blitz ends after six full rounds or a wipeout. The squad with the highest percentage of starting HP wins. Matching scores to one decimal place give a draw. Water blocks walking. Use a bridge, warp pipe or team jump. Click a friendly portrait to select, then Hero info for a close look.</p><div class="rule-grid"><div><h3>01 / Three tickets. One of each.</h3><p>Each turn has 3 shared tickets. Each hero may move once, attack once (primary OR secondary), and use one technique. All actions cost 1 ticket. M / A / T markers dim as actions are used. A + on End turn shows uncontested beacons held now. Threats (X) marks primary aim from current enemy positions. Amber means all shots cross half cover, pink means multiple rivals and red means one. Rivals may move, use splash attacks or trigger reactions outside these tiles. End Turn passes control. Cooldowns tick down at the owner’s turn start.</p></div><div><h3>02 / Angles, arcs & cover</h3><p>Direct rays are blocked by full cover. Half cover adjacent to the target halves damage. A flank ignores the protected face and adds 25% critical chance. High ground adds 20% damage and ignores lower half cover. Grenades arc over all cover. Explosives and cones can hit allies. Target badges show 0 / 50 / 100% (50% uses deterministic damage reduction).</p></div><div><h3>03 / Kinetic movement</h3><p>Move through or next to an enemy for one dash hit. Routes through an ally gain 3 tiles, vault crates, and reach elevated tiles. Teal tiles require a team jump. Dashed arcs show the route. Zip’s Slipstream lets him dash into two different enemies. Ramps also reach high ground. Stop on a gold tunnel to come out at its partner if clear. Walking past it does nothing. Select Routes to try a preview.</p></div><div><h3>04 / Cover & shields</h3><p>Crates have 40 HP. Full cover has 80. Heavy weapons and Echo’s rifle damage cover. Atlas’s hammer instantly breaks all cover in its 3×3 impact zone. Bastion’s barrier halves incoming damage through the enemy turn, but allows displacement. Collect a floating Aegis capsule to absorb the next 2 hits. Dash damage consumes a charge.</p></div><div><h3>05 / Super effects</h3><p>Critical chance is 20%, or 45% when flanking, with +25% damage. Blaster criticals cause Burn: 15 immediate fire damage and a forced 2-step run. Rifle criticals and mines apply Honey: no movement or jumps next turn. Grenades push 2 tiles; blocked pushes deal 15 collision damage. Hammer hits and Bastion dashes Bounce 2 tiles, triggering available mid-air Hero Sight.</p></div><div><h3>06 / Deployables & cloak</h3><p>Sentry bombs travel up to 8 tiles toward the nearest reachable enemy, detonate for 50 in a 3×3 area, and continue at their owner’s next turn if still active. Mines trigger when an enemy enters their tile or a cardinal adjacent tile: 45 splash damage + Honey. Cloak blocks direct targeting and overwatch until Echo’s next turn, and breaks on any weapon use.</p></div></div><div class="rules-roster"><b>ATLAS / VANGUARD</b> · 220 HP · Move 6 · Dash 30 · Blaster 35 / Range 7 · Hammer 55 / CD 2 · Hero Sight CD 3<br><b>FUSE / DEMOLITIONIST</b> · 200 HP · Move 5 · Dash 25 · Grenade 30 / Range 6 · Sentry 50 / CD 2 · Magnet (radius 5) CD 2<br><b>ECHO / SHARPSHOOTER</b> · 160 HP · Move 5 · Dash 20 · Rifle 55 / Range 12 (locked after moving) · Mine 45 / Range 4 / CD 2 · Cloak CD 3<br><b>BASTION / PALADIN</b> · 260 HP · Move 5 · Dash 25 · Boomshot 40 / Range 4 / 90° cone · Barrier 50% / CD 3 · Medic 50 HP / Range 3 / CD 2<br><b>MINT / MEDIC</b> · 175 HP · Move 6 · Dash 20 · Seed pop 32 / Range 6 · Spore pod 45 · Bloom heals 45 and clears Honey within 3 tiles.<br><b>ZIP / SCOUT</b> · 165 HP · Move 7 · Dash 24 · Spark 33 / Range 5 · Flash lob 26 · Slipstream adds 2 tiles, a second dash and a one-hit shield.</div><div class="key-hint">CAMERA: drag orbit · Shift / right-drag pan · wheel / pinch zoom · R reset · Cinematic Camera toggle disables action cuts.<br>GAMEPAD · D-pad to navigate the grid, A to select or confirm, B to go back, bumpers to switch heroes, triggers to cycle actions, X for threats, Y to end turn, Start for squads. In menus use bumpers to move between controls.<br>KEYS: 1 Move · 2 Primary · 3 Secondary · 4 Technique · 5 Medic · E End Turn. Tab to the accessible battlefield grid; arrows navigate and Enter previews. Confirm with the yellow button.</div><button class="primary" id="closeManual">'+(back?'Back to deployment':'Return to arena')+' <span>→</span></button>','rules-dialog');$('closeManual').onclick=back?setup:closeModal;
   }
   function victory(){
     busy=false;render();sound(state.mode==='ai'&&state.winner!==0?'loss':'win');
@@ -482,7 +557,7 @@
     scene=new ArenaScene($('arena'),$('billboards'),{
       click,hover
     }
-    );scene.camera.cinematic=!matchMedia('(prefers-reduced-motion: reduce)').matches;$('cinematic').checked=scene.camera.cinematic;
+    );scene.camera.cinematic=readStore('island-action-camera',false);$('cinematic').checked=scene.camera.cinematic;
   }
   catch(e){
     $('sceneError').textContent=e.message;
@@ -518,13 +593,27 @@
   }
   ;$('endBtn').onclick=endTurn;$('newBtn').onclick=setup;$('manualBtn').onclick=()=>manual(false);$('cinematic').onchange=e=>{
     if(scene)scene.camera.cinematic=e.target.checked;
+    save('island-action-camera',e.target.checked);
   }
 
-  ;let tracking=true;
+  ;let tracking=false;
+  if(document.fullscreenEnabled&&document.documentElement.requestFullscreen){
+    const btn=$('expand');btn.hidden=false;
+    document.addEventListener('fullscreenchange',()=>{
+      btn.title=document.fullscreenElement?'Exit full screen':'Full screen';
+      btn.setAttribute('aria-label',btn.title)
+    });
+    btn.onclick=async()=>{
+      try{
+        if(document.fullscreenElement)await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen()
+      }catch{say('Full screen is unavailable here. Use your browser’s full-screen control.')}
+    }
+  }
   function track(hero){if(!scene||!hero)return;const cam=scene.camera,portrait=innerWidth<700;
     cam.follow=true;
     const p=addHeight(scene.world(hero));p[0]+=hero.team?-1.10:1.10;
-    cam.want.target=p;cam.want.size=portrait?3.18:3.72;cam.want.pitch=state.map===4?.83:portrait?.76:.64;cam.want.yaw=hero.team?-.55:.55;}
+    cam.want.target=p;cam.want.size=portrait?3.65:4.45;cam.want.pitch=portrait?.94:.86;cam.want.yaw=hero.team?-.55:.55;}
   function addHeight(p){return [p[0],p[1]+.5,p[2]]}
   $('focusArena').onclick=()=>{if(!scene)return;clearThreat();tracking=true;track(me());say('Following selected hero. Tap Map for an overview.')};
   $('topView').onclick=()=>{if(!scene)return;tracking=false;scene.camera.reset();Object.assign(scene.camera.want,{pitch:1.397,yaw:scene.camera.vertical?Math.PI/2:0,size:7.35})};
@@ -606,7 +695,7 @@
       closeModal();
       if(!enemy){tracking=true;select(t.id);return}
       if(!scene)return;
-      showRisk=false;render();tracking=false;scene.camera.reset();scene.threat=t;
+      showRisk=false;render();scene.camera.reset();scene.threat=t;
       const cells=[];
       for(let y=0;y<A.H;y++)for(let x=0;x<A.W;x++){
         if(A.exposure(state,{x,y},state.team,t.id).length)cells.push({x,y})
@@ -618,7 +707,7 @@
   }
   function clearThreat(){
     if(!scene?.threat)return false;
-    scene.threat=null;$('danger').hidden=true;tracking=true;track(me());intro();return true
+    scene.threat=null;$('danger').hidden=true;if(tracking)track(me());intro();return true
   }
   $('danger').onclick=clearThreat;
   document.addEventListener('click',e=>{if(e.target.closest('button:not(#danger)')&&!e.target.closest('.tools'))clearThreat()},true);
@@ -628,7 +717,7 @@
     const chip=e.target.closest('.enemy-chip');
     if(chip)inspectHero(state.units.filter(t=>t.team!==state.team)[[...$('enemies').children].indexOf(chip)])
   };
-  function intro(){say(state.overtime?'Overtime. Hold the center beacon through the end of a round.':state.mission>=0?A.missions[state.mission].goal:state.map===5?'Hot grates cost 25 HP at turn end. Cross them and land on stone.':state.rule==='blitz'?'Six rounds. Keep the highest share of starting HP or defeat all rivals.':state.rule==='relay'?'Hold beacons through Coral’s turn. Adjacent rivals contest. Lead with 12+ to win.':'Tap a tile to preview. Threats shows enemy range. Map shows the island.')}
+  function intro(){say(state.overtime?'Overtime. Hold the center beacon through the end of a round.':state.mission>=0?A.missions[state.mission].goal:state.map===5?'Hot grates cost 25 HP at turn end. Cross them and land on stone.':state.rule==='blitz'?'Six rounds. Keep the highest share of starting HP or defeat all rivals.':state.rule==='relay'?'Hold beacons through Coral’s turn. Adjacent rivals contest. Lead with 12+ to win.':moveHint(me()))}
   // Standard-mapped pads drive the same actions and confirmation logic as touch.
   let heldPad=[],repeatAt=0,padNav=null,point=null;
   function padFocus(node){
@@ -724,8 +813,8 @@
   document.addEventListener('pointerdown',()=>document.body.classList.remove('pad'));
   if(navigator.getGamepads)requestAnimationFrame(gamepads);
   let resumed=false;
-  try{let q=JSON.parse(localStorage.getItem('bb-scout-1'));if(q&&q.state.tiles.length===A.H&&q.state.units[q.selected]?.hp>0){state=q.state;selected=q.selected;resumed=true}}catch{}
-  render();track(me());intro();hasMatch=resumed;if(resumed)say('Match resumed. Select a hero to continue.');else setup();
+  try{let q=JSON.parse(localStorage.getItem('bb-scout-1'));if(q&&A.restoreBoard(q.state)&&q.state.units[q.selected]?.hp>0){state=q.state;selected=q.selected;resumed=true}}catch{}
+  render();intro();hasMatch=resumed;if(resumed)say('Resumed · '+moveHint(me()));else setup();
   if(!scene){if(resumed)$('gridToggle').click();say('3D is unavailable. Play using the grid.')}
 
 }

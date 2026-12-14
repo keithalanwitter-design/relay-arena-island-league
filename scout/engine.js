@@ -3,7 +3,7 @@
 }
 )(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
-  const W=21,H=13,DIR=[[1,0],[-1,0],[0,1],[0,-1]],key=(x,y)=>x+','+y,inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),man=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+  const W=23,H=13,DIR=[[1,0],[-1,0],[0,1],[0,-1]],key=(x,y)=>x+','+y,inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),man=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
   class Weapon{
     constructor(name,type,range,damage,cooldown=0,status=null){
       Object.assign(this,{
@@ -73,8 +73,9 @@
 
   const maps=['Cobalt Cay','Ember Grove','Frostfall','Lighthouse Falls','Corsair Cove','Lava Foundry','Moonveil Hollow'];
   function create(mode='ai',seed=Date.now(),map=3,rule='elimination',picks=[[0,4,5],[1,3,2]],style=1,mission=-1){
-    const tiles=Array.from({length:H},()=>Array(W).fill('open')),coverHP=Array.from({length:H},()=>Array(W).fill(0));
-    const both=(points,type)=>{for(const [a,b] of points)for(const [x,y] of [[a,b],[W-1-a,H-1-b]]){
+    const coreWidth=W-2;
+    const tiles=Array.from({length:H},()=>Array(coreWidth).fill('open')),coverHP=Array.from({length:H},()=>Array(coreWidth).fill(0));
+    const both=(points,type)=>{for(const [a,b] of points)for(const [x,y] of [[a,b],[coreWidth-1-a,H-1-b]]){
       tiles[y][x]=type;coverHP[y][x]=type==='full'?80:type==='half'?40:0;
     }};
     const creeks=[[[10,0],[10,1],[10,3],[10,4],[10,5],[9,4],[9,5],[8,4],[0,0],[1,0],[0,1],[0,12],[0,11],[1,12]],
@@ -124,11 +125,22 @@
       }
       both([[1,3],[1,6],[1,9],[10,2],[10,6],[10,10]],'open');
     }
+    // Extend the original island by one file on each side. New starts have
+    // two walkable steps towards the center even with the shortest range.
+    for(let y=0;y<H;y++){
+      const coast=y===0||y===H-1?'water':'open';
+      tiles[y].unshift(coast);tiles[y].push(coast);
+      coverHP[y].unshift(0);coverHP[y].push(0);
+    }
+    for(const y of [3,6,9])for(const x of [1,2,3,W-4,W-3,W-2]){
+      if(tiles[y][x]!=='lava')tiles[y][x]='open';
+      coverHP[y][x]=0;
+    }
     const units=[];
     for(let t=0;t<2;t++){
       const trio=picks[t];
       if(trio.length!==3||new Set(trio).size!==3||trio.some(k=>!CLASSES[k]))throw Error('Choose three different heroes.');
-      trio.forEach((k,j)=>{const y=[6,3,9][j];units.push(new Unit(units.length,t,k,t?19:1,t?12-y:y))});
+      trio.forEach((k,j)=>{const y=[6,3,9][j];units.push(new Unit(units.length,t,k,t?W-2:1,t?12-y:y))});
     }
     if(mission===0)for(let u of units.filter(v=>v.team===1))u.max=u.hp=Math.round(u.hp*.68);
     if(rule==='boss'){
@@ -139,14 +151,32 @@
       const guard=units.find(v=>v.team===1&&v.c===3);
       if(guard){guard.title='Shieldbearer';guard.facing=[-1,0];guard.max=guard.hp=210}
     }
-    let nodes=[2,6,10].map(y=>({x:10,y})),caches=[],pipes=[];
-    for(let [x,y,cache] of (map===4?[[5,6,1],[7,2,1],[3,3,0]]:map===5?[[4,5,1],[8,6,1],[4,9,0]]:map===6?[[5,6,1],[9,2,1],[3,7,0]]:map===3?[[4,6,1],[9,1,1],[4,10,0]]:[[4,6,1],[8,5,1],[6,11,1],[7,8,0]]))for(let [i,j] of [[x,y],[20-x,12-y]]){
-      if(!open(i,j)){let candidates=[];for(let a=2;a<10;a++)for(let b=0;b<13;b++)if(open(a,b)&&!caches.some(c=>c.x===a&&c.y===b))candidates.push({x:a,y:b});
-        let nearest=candidates.sort((a,b)=>man(a,{x,y})-man(b,{x,y}))[0];if(i>10){let prior=(cache?caches:pipes).at(-1);i=20-prior.x;j=12-prior.y}else{i=nearest.x;j=nearest.y}}
-      (cache?caches:pipes).push({x:i,y:j,used:false});
+    let nodes=[2,6,10].map(y=>({x:(W-1)/2,y})),caches=[],pipes=[];
+    for(let [x,y,cache] of (map===4?[[5,6,1],[7,2,1],[3,3,0]]:map===5?[[4,5,1],[8,6,1],[4,9,0]]:map===6?[[5,6,1],[9,2,1],[3,7,0]]:map===3?[[4,6,1],[9,1,1],[4,10,0]]:[[4,6,1],[8,5,1],[6,11,1],[7,8,0]])){
+      const free=(i,j)=>open(i,j)&&![...caches,...pipes,...nodes,...units].some(p=>p.x===i&&p.y===j);
+      const choices=[];
+      for(let i=3;i<(W-1)/2;i++)for(let j=0;j<H;j++)if(free(i,j)&&free(W-1-i,H-1-j))choices.push({x:i,y:j});
+      const home={x:x+1,y},p=choices.sort((a,b)=>man(a,home)-man(b,home))[0];
+      (cache?caches:pipes).push({...p,used:false},{x:W-1-p.x,y:H-1-p.y,used:false});
     }
-    return {tiles,coverHP,units,style,mission,picks,goal:{x:19,y:6},team:0,tickets:3,turn:1,mode,map,rule,nodes,score:[0,0],seed:seed>>>0,winner:null,mines:[],sentries:[],nextObjectId:1,caches,pipes,log:['Blue squad lands at '+maps[map]+'.'],events:[]}
+    return {tiles,coverHP,units,style,mission,picks,goal:{x:W-2,y:6},team:0,tickets:3,turn:1,mode,map,rule,nodes,score:[0,0],seed:seed>>>0,winner:null,mines:[],sentries:[],nextObjectId:1,caches,pipes,log:['Blue squad lands at '+maps[map]+'.'],events:[]}
   }
+  function restoreBoard(s){
+    if(s?.tiles?.length!==H||!s.tiles.every(r=>r.length===s.tiles[0].length))return false;
+    if(s.tiles[0].length===W)return true;
+    if(s.tiles[0].length!==W-2)return false;
+    // Preserve old battles exactly. The extra coast is water until a new match.
+    for(const row of s.tiles){row.unshift('water');row.push('water')}
+    for(const row of s.coverHP){row.unshift(0);row.push(0)}
+    for(const p of [s.goal,...s.nodes,...s.caches,...s.pipes,...s.units,...s.mines,...s.sentries])p.x++;
+    s.events=[];
+    return true;
+  }
+  function gateExit(s,p){
+    const i=s.pipes.findIndex(q=>!man(p,q));
+    return i<0?null:s.pipes[1-i];
+  }
+  const coord=p=>String.fromCharCode(65+p.x)+(p.y+1);
   function rand(s){
     s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return s.seed/4294967296;
   }
@@ -438,8 +468,8 @@
       u.x=p.x;u.y=p.y;traversed.push(p);pickup(s,u);reaction(s,u);mineCheck(s,u);
     }
     if(u.hp>0){
-      u.x=x;u.y=y;let pipe=s.pipes.findIndex(p=>p.x===x&&p.y===y);if(pipe>=0){
-        let exit=s.pipes[1-pipe];if(!at(s,exit.x,exit.y)){
+      u.x=x;u.y=y;const exit=gateExit(s,u);if(exit){
+        if(!at(s,exit.x,exit.y)){
           u.x=exit.x;u.y=exit.y;traversed.push({
             ...exit,warp:true,jump:true
           }
@@ -451,7 +481,7 @@
               ...exit
             }
           }
-          );reaction(s,u);mineCheck(s,u);log(s,label(u)+' warps to the far gate.');
+          );reaction(s,u);mineCheck(s,u);
         }
       }
       pickup(s,u);
@@ -463,7 +493,11 @@
       const foe=alive(s).filter(t=>t.team!==u.team).sort((a,b)=>dist(u,a)-dist(u,b))[0];
       if(foe)u.facing=Math.abs(foe.x-u.x)>=Math.abs(foe.y-u.y)?[Math.sign(foe.x-u.x),0]:[0,Math.sign(foe.y-u.y)];
     }
-    log(s,label(u)+' moved'+(route.jump?' with a team jump.':'.'));winner(s);return {
+    const spring=traversed.find(p=>p.ally!=null),warp=traversed.find(p=>p.warp);
+    log(s,(u.team?'Coral':'Blue')+' · '+label(u)+' '+coord(start)+' → '+coord(u)+
+      (spring?' · jump via '+label(s.units[spring.ally])+' (+3)':'')+
+      (warp?' · tunnel '+coord({x,y})+' → '+coord(warp):''));
+    winner(s);return {
       ok:true,kind:'move',id,start,end:{
         x:u.x,y:u.y
       }
@@ -779,7 +813,7 @@
         if(held)log(s,(team?'Coral':'Blue')+' scored '+held+' relay point'+(held===1?'':'s')+'.');
       }
       if(s.turn%2===0&&!s.overtime&&s.score[0]===s.score[1]&&s.score[0]>=12){
-        s.overtime=true;s.nodes=[{x:10,y:6}];log(s,'Overtime! Only the middle beacon scores.');
+        s.overtime=true;s.nodes=[{x:(W-1)/2,y:6}];log(s,'Overtime! Only the middle beacon scores.');
       }
       if(s.turn%2===0&&Math.max(...s.score)>=12&&s.score[0]!==s.score[1]){s.tickets=0;s.winner=s.score[0]>s.score[1]?0:1;s.events=[];return {ok:true,kind:'turn',events:s.events}}
     }
@@ -877,9 +911,8 @@
         const distance=pathField(s,goals);
         const onPoint=p=>s.nodes.some(n=>man(n,p)===0);
         for(let entry of moves(s,u).values()){
-          const gate=s.pipes.findIndex(p=>man(p,entry)===0);
-          const exit=gate>=0?s.pipes[1-gate]:null;
-          const warp=exit&&!at(s,exit.x,exit.y);
+          const exit=gateExit(s,entry);
+          const warp=exit&&(!at(s,exit.x,exit.y)||!man(exit,u));
           const d=warp?{...entry,...exit}:entry;
           let near=Math.min(...enemies.map(e=>man(e,d))),probe={
             ...u,x:d.x,y:d.y
@@ -975,7 +1008,7 @@
     static end=end;static guard=guard;
   }
   return {
-    W,H,maps,missions,label,weapon,guarded,scoring,exposure,vitality,BLITZ_ROUNDS,draftTeams,autoDraft,CLASSES,Unit,Weapon,CombatSystem,StatusManager,TurnManager,key,inside,dist,man,create,alive,at,terrain,height,ray,aim,shot:aim,moves,move,attack,technique,end,ai,rand,damage,coverDamage,statusEffect,shield,reaction,coneCells,moveRange
+    W,H,restoreBoard,gateExit,maps,missions,label,weapon,guarded,scoring,exposure,vitality,BLITZ_ROUNDS,draftTeams,autoDraft,CLASSES,Unit,Weapon,CombatSystem,StatusManager,TurnManager,key,inside,dist,man,create,alive,at,terrain,height,ray,aim,shot:aim,moves,move,attack,technique,end,ai,rand,damage,coverDamage,statusEffect,shield,reaction,coneCells,moveRange
   }
   ;
 }
