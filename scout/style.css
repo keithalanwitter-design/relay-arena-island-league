@@ -14,7 +14,7 @@ body[data-map="2"] #sceneWrap{background:radial-gradient(ellipse at center,#adfc
 .location,.enemy,.settings,.tools button,#journal{background:#0b2239e8;box-shadow:0 4px 12px #03345a26;border:1px solid #ffffff40;border-radius:13px;backdrop-filter:blur(10px)}
 .location,.enemy{top:13px;padding:10px 15px}.location{left:14px}.location b{font-size:16px;font-weight:900}.location span{display:block;font-size:11px;color:#c1eef5;margin-top:2px}.location #modeLabel{display:none}#mission{font-variant-numeric:tabular-nums}.enemy{right:14px;gap:10px;color:#ffdac9;font-size:10px;letter-spacing:1px}.enemy b{display:block;color:white}#enemies{gap:6px}.enemy-chip{width:34px}.enemy-chip .portrait{height:30px;border-radius:7px}.enemy-chip .hp-track{margin-top:3px}.tools{right:14px;top:50%;transform:translateY(-48%);display:grid;gap:6px}.tools button{font-size:22px;width:38px;height:38px;padding:0}.settings{bottom:12px;left:14px;overflow:hidden}.settings>*{border:0;background:none;font-size:11px;display:flex;align-items:center;gap:5px;padding:8px 10px}.settings input{accent-color:#fdd342;margin:0}
 #journal{bottom:53px;left:14px;padding:17px;width:min(360px,93vw);max-height:72%;overflow:auto;font-size:13px}#journal h3{margin:0}#closeLog{float:right;font-size:24px}ol{padding-left:20px}li{margin-top:8px}
-#keyboardGrid{display:none}#keyboardGrid.open{display:grid;grid-template-columns:repeat(21,1fr);inset:2%;background:#10233af7;gap:2px;padding:9px;border-radius:10px;overflow:auto;bottom:52px}#keyboardGrid button{background:#28465d;font-size:10px;border-radius:3px;min-width:28px}#keyboardGrid .reachable{background:#047fae}#keyboardGrid .occupied{background:#ac5341}
+#keyboardGrid{display:none}#keyboardGrid.open{display:grid;grid-template-columns:repeat(23,1fr);inset:2%;background:#10233af7;gap:2px;padding:9px;border-radius:10px;overflow:auto;bottom:52px}#keyboardGrid button{background:#28465d;font-size:10px;border-radius:3px;min-width:28px}#keyboardGrid .reachable{background:#047fae}#keyboardGrid .occupied{background:#ac5341}
 .dock{background:linear-gradient(#15334d,#091b2f);box-shadow:0 -3px 13px #123a4b46;position:relative;padding:0 1.6vw 15px}
 .context{height:44px;gap:14px;font-size:12px}.context strong{font-size:13px;color:var(--cyan);white-space:nowrap}.context strong span{color:#95b9cf;font-size:10px}.context #status{color:#d9eaf3;flex:1}.context #status.error{color:#ffb299}#inspect{padding:4px 9px;font-size:11px}
 .commands{gap:1.6vw}#roster{gap:7px;flex:0 0 34%}.hero-card{flex:1;padding:4px 4px 6px;background:#1b3953;border:2px solid #39556d;border-radius:13px;min-width:0;position:relative;overflow:hidden}.hero-card.selected{border-color:var(--sun);background:#335673;box-shadow:0 0 12px #f8d2402b}.portrait{display:block;width:100%;height:clamp(42px,6vh,69px);position:relative;border-radius:8px;background:linear-gradient(130deg,#58d6ff,#3164c4);overflow:hidden}.coral .portrait{background:linear-gradient(130deg,#ffb464,#d1314d)}.portrait svg{width:100%;height:100%;filter:drop-shadow(1px 3px 1px #03101b50)}
@@ -177,7 +177,7 @@ body{grid-template-rows:55px minmax(225px,1fr) auto}
 #actionBar button strong{font-size:11px}
 .team small{font-size:8px}
 }
-#keyboardGrid.open{grid-template-columns:repeat(21,minmax(39px,1fr));grid-template-rows:repeat(13,minmax(32px,1fr));scroll-padding:12px}
+#keyboardGrid.open{grid-template-columns:repeat(23,minmax(39px,1fr));grid-template-rows:repeat(13,minmax(32px,1fr));scroll-padding:12px}
 #keyboardGrid button{padding:0;font-weight:700}
 #keyboardGrid .water{background:#072036;color:#77dce6}
 #keyboardGrid .full,#keyboardGrid .half{background:#815533;color:#ffd892}
@@ -278,3 +278,75 @@ body[data-map="5"] #sceneWrap{background:linear-gradient(#4c295a,#ff8b44 80%)}
 body[data-map="6"] #sceneWrap{background:linear-gradient(#131b46,#6d69bd 88%)}
 #roster:has(.hero-card:nth-child(4)) .hero-card.dead{display:none}
 @media(max-width:730px){#roster:has(.hero-card:nth-child(4)) .hero-card .portrait{width:24px;height:24px}#roster:has(.hero-card:nth-child(4)) .hero-title{font-size:9px}#roster:has(.hero-card:nth-child(4)) .hero-card .hero-title strong{display:block;max-width:41px;overflow:hidden;text-overflow:ellipsis}}
+
+/* Persistent team cues. Yellow marks selection without replacing team color. */
+body{grid-template-columns:minmax(0,1fr)}
+#expand[hidden]{display:none}
+#expand{font-size:22px}
+body[data-side="0"] #activeLabel,body[data-side="1"] #opponent{color:#77e6ff}
+body[data-side="1"] #activeLabel,body[data-side="0"] #opponent{color:#ff8e93}
+body[data-side="1"] .hero-card .portrait{background:#dc244a}
+body[data-side="1"] #selectedName{color:#ff9295}
+.team i{display:none}
+#routes{border:1px solid #64e3d1;background:#075365;color:#a2fff3;font-size:12px;padding:5px 12px;border-radius:10px}
+.dialog.route-guide{width:min(460px,100%)}
+.route-guide .sample{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:13px;text-align:left;border-left:5px solid #329fff}
+.sample span{text-align:right;font-size:12px}
+.route-guide [data-route="1"]{border-color:#3be8c6}
+.route-guide [data-route="2"]{border-color:#ffd335}
+.route-guide b{color:white}
+#keyboardGrid .reachable.spring{background:#006762;color:#97ffe9}
+.unit-tag.blue .tag-name,.unit-tag.coral .tag-name{padding:2px 6px;font-weight:900;border:1.5px solid white;color:#fff;background:#0053c8;border-radius:12px;box-shadow:0 1px 3px #03112866}
+.unit-tag.coral .tag-name{background:#c70d3a;border-radius:4px}
+.unit-tag.selected .tag-name{border-color:#ffe33b;box-shadow:0 0 0 2px #ffdc24,0 3px 4px #0311289c}
+.unit-tag .tag-hp{margin-top:2px;min-width:24px}
+.unit-status:empty{display:none}
+.gate-tag{position:absolute;transform:translate(-50%,-100%);padding:2px 6px;white-space:nowrap;font-size:10px;font-weight:900;color:#ffdf73;background:#452670;border-radius:6px;border:1px solid #ffda6b;box-shadow:0 2px 4px #04183966}
+.gate-tag.lit{background:#ffdf52;color:#321755;border-color:#fffbe1}
+#plan:not([hidden]){bottom:9px}
+@media(min-width:701px) and (max-height:850px){
+  .location,.enemy{padding:6px 10px;top:8px}
+  .location b{font-size:14px}
+  .location span{font-size:10px}
+  .context{height:36px}
+  .dock{padding-bottom:8px}
+  .hero-card .portrait{height:36px}
+}
+@media(max-width:1050px){.brand span{font-size:17px}.context strong span{display:none}}
+@media(max-width:700px){
+  #routes,#inspect{font-size:10px;padding:5px 6px}
+  .context{gap:5px}.context #status{font-size:10px}
+  .unit-tag.blue .tag-name,.unit-tag.coral .tag-name{padding:1px 4px;font-size:9px}
+  .gate-tag{font-size:9px;padding:1px 4px}
+  #plan:not([hidden]){bottom:47px}
+  .location{padding:5px 8px}
+  .enemy{padding:5px 8px}
+  #expand{font-size:17px}
+}
+@media(max-width:380px){#expand{display:none}}
+@media(max-height:560px) and (min-width:701px){
+  .dock{padding-bottom:4px}.context{height:29px}
+  .hero-card .portrait{height:26px}#actionBar .icon svg{height:16px}
+  #plan:not([hidden]){bottom:40px}
+}
+@media(max-width:1100px){#sceneWrap:has(#plan:not([hidden])) .settings{visibility:hidden}}
+
+.unit-tag:after,.gate-tag:after{content:'';position:absolute;left:var(--from);right:var(--to);width:var(--leader);height:2px;background:#fff;bottom:0;box-shadow:0 1px 2px #173245;z-index:-1}
+.hero-card.coral.selected{background:#982038}
+@media(max-height:520px) and (min-width:701px){
+  .location{top:3px;left:5px}.location b{font-size:11px}.location span{font-size:9px}
+  .settings{left:5px;bottom:4px}.tools{right:5px;bottom:4px}
+}
+
+@media(min-width:701px) and (max-height:520px){
+  .unit-tag.blue .tag-name,.unit-tag.coral .tag-name,.gate-tag,.unit-status:not(:empty),.hit-badge{font-size:8px;padding:1px 4px}
+  .unit-tag .tag-hp{height:4px;margin-top:1px}
+  .settings{display:grid;grid-template-columns:1fr 1fr}
+  .settings label{font-size:0}.settings label:after{content:'FX';font-size:10px}
+  .tools{display:grid;grid-template-columns:repeat(2,40px)}
+}
+@media(min-width:1450px){
+  .unit-tag.blue .tag-name,.unit-tag.coral .tag-name{font-size:13px;padding:2px 8px}
+  .gate-tag{font-size:12px}
+  .context,#routes,#inspect{font-size:14px}
+}
